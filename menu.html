@@ -22,6 +22,12 @@
     <a class="ponto" href="loja.html" style="left: 46.8%; top: 20.6%; width: 12%; height: 18%;" aria-label="Loja do avatar"></a>
     <a class="ponto" href="multiplayer.html" style="left: 34.2%; top: 39.3%; width: 13%; height: 27%;" aria-label="MULTIPLAYER"></a>
 
+    <!-- Estruturas (ELEMENTOS VISUAIS), alinhadas ao desenho do livro, em % do livro (canto, largura e altura); saltam ao clicar. -->
+    <img class="estrutura" data-para="explore.html" src="imagens/elementos/menu_maquina_chiclete.webp" alt="" style="left: 61.34%; top: 22.62%; width: 8.92%; height: 26.85%;">
+    <img class="estrutura" data-para="avatar.html" src="imagens/elementos/menu_casinha.webp" alt="" style="left: 41.08%; top: 33.62%; width: 15.8%; height: 25.9%;">
+    <img class="estrutura" data-para="loja.html" src="imagens/elementos/menu_loja.webp" alt="" style="left: 40.96%; top: 13.11%; width: 11.34%; height: 15.96%;">
+    <img class="estrutura" data-para="multiplayer.html" src="imagens/elementos/menu_castelo.webp" alt="" style="left: 28.85%; top: 28.33%; width: 10.57%; height: 24.42%;">
+
     <!-- Abas da própria ilustração: áreas clicáveis transparentes (provisórias, até as novas ilustrações). -->
     <button id="aba-sair" class="aba" type="button" style="left: 94.3%; top: 14.6%;" aria-label="Sair e voltar à tela de login"></button>
     <a class="aba" href="informacoes.html" data-virar="esq" style="left: 4%; top: 70.1%;" aria-label="Informações do jogo"></a>
@@ -69,15 +75,31 @@
       link.addEventListener('click', function (e) {
         if (semMovimento) return;
         e.preventDefault();
-        if (livro.classList.contains('virando')) return;
-        // Seta da esquerda: a folha da esquerda vira (data-virar="esq").
-        livro.classList.toggle('esq', link.dataset.virar === 'esq');
-        livro.classList.add('virando');
-        setTimeout(function () { window.location.href = link.href; }, 750);
+        if (livro.classList.contains('virando') || livro.querySelector('.estrutura.salta')) return;
+        // Estrutura do mapa: salta primeiro (0,5 s) e depois a folha vira.
+        var estrutura = link.classList.contains('ponto') && livro.querySelector('.estrutura[data-para="' + link.getAttribute('href') + '"]');
+        if (estrutura) estrutura.classList.add('salta');
+        setTimeout(function () {
+          // Seta da esquerda: a folha da esquerda vira (data-virar="esq").
+          livro.classList.toggle('esq', link.dataset.virar === 'esq');
+          livro.classList.add('virando');
+          setTimeout(function () { window.location.href = link.href; }, 750);
+        }, estrutura ? 500 : 0);
       });
     });
+    // Balanço leve da estrutura enquanto o mouse está sobre ela (sem animação com "reduzir movimento").
+    if (!semMovimento) livro.querySelectorAll('.ponto').forEach(function (ponto) {
+      var estrutura = livro.querySelector('.estrutura[data-para="' + ponto.getAttribute('href') + '"]');
+      if (!estrutura) return;
+      ponto.addEventListener('mouseenter', function () { estrutura.classList.add('balanca'); });
+      ponto.addEventListener('mouseleave', function () { estrutura.classList.remove('balanca'); });
+    });
+
     // Voltar pelo navegador pode reabrir a página guardada com a folha virada.
-    window.addEventListener('pageshow', function () { livro.classList.remove('virando', 'esq'); });
+    window.addEventListener('pageshow', function () {
+      livro.classList.remove('virando', 'esq');
+      livro.querySelectorAll('.estrutura.salta').forEach(function (e) { e.classList.remove('salta'); });
+    });
   </script>
 </body>
 </html>

@@ -152,14 +152,38 @@ body.tela-menu { --prop: 1.6596; }
 .livro-menu.virando::after { opacity: 1; }
 .livro-menu.virando.esq::after { left: 9%; }
 
-/* Áreas clicáveis do mapa (máquina, casinha, loja): transparentes, com brilho ao passar o mouse ou focar. */
+/* Áreas clicáveis do mapa (máquina, casinha, loja, castelo): transparentes. O brilho saiu (decisão de Bel, 2026-12-30);
+   o contorno aparece só no foco pelo teclado. */
 .ponto {
   position: absolute;
   transform: translate(-50%, -50%);
   border-radius: 18px;
-  transition: background 0.15s, box-shadow 0.15s, transform 0.15s;
 }
-.ponto:hover, .ponto:focus-visible { background: rgba(255, 243, 176, 0.35); box-shadow: 0 0 14px #fff3b0; transform: translate(-50%, -50%) scale(1.05); outline: none; }
+.ponto:focus-visible { outline: 3px dashed #fff3b0; outline-offset: 2px; }
+
+/* Estruturas do mapa (design ELEMENTOS VISUAIS do Canva), exatamente sobre o desenho do livro e invisíveis;
+   ao clicar, a estrutura clicada salta para fora do livro e só depois a folha vira. */
+.estrutura {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 2;
+  transform-origin: 50% 90%;
+}
+/* Balanço leve ao passar o mouse (decisão de Bel, 2026-12-30). O salto do clique vem depois e tem prioridade. */
+.estrutura.balanca { opacity: 1; animation: balanca-estrutura 1.6s ease-in-out infinite; }
+@keyframes balanca-estrutura {
+  0%, 100% { transform: scale(1.06) rotate(0); }
+  25% { transform: scale(1.06) rotate(-2.5deg); }
+  75% { transform: scale(1.06) rotate(2.5deg); }
+}
+.estrutura.salta { opacity: 1; animation: salta-estrutura .5s ease-out forwards; }
+@keyframes salta-estrutura {
+  0%   { transform: scale(1); filter: drop-shadow(0 0 0 rgba(0, 0, 0, 0)); }
+  45%  { transform: translateY(-6%) scale(1.28); filter: drop-shadow(0 10px 8px rgba(0, 0, 0, .35)); }
+  70%  { transform: translateY(-3%) scale(1.16); filter: drop-shadow(0 8px 6px rgba(0, 0, 0, .3)); }
+  100% { transform: translateY(-4%) scale(1.2); filter: drop-shadow(0 9px 7px rgba(0, 0, 0, .3)); }
+}
 
 /* Abas da ilustração (X e setas): área transparente centrada na aba, com no mínimo 44 px para o toque. */
 .aba {
@@ -343,6 +367,7 @@ body.tela-menu { --prop: 1.6596; }
 .indicador:nth-child(2)::before { border-top-color: #5b8de8; }
 .indicador:nth-child(2)::after { border-bottom-color: #5b8de8; }
 .indicador-icone { width: 9cqw; height: 9cqw; }
+.moeda-img { object-fit: contain; }
 .indicador b { font-size: 7.5cqw; line-height: 1.05; }
 .indicador small { font-size: 2.6cqw; font-weight: 800; letter-spacing: .02em; color: #8a6a4a; white-space: nowrap; }
 

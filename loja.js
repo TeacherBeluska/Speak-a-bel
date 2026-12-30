@@ -29,8 +29,7 @@
     var n = (item.id.match(/(\d+)(-COR)?$/) || [])[1] || '';
     return (loja.itens[item.id].premium ? 'Premium ' : '') + NOMES[categoria] + ' ' + n;
   }
-  var MOEDA = '<svg class="moeda" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="18" fill="#ffd23f" stroke="#7a5534" stroke-width="2.5"/>' +
-              '<circle cx="24" cy="24" r="12" fill="none" stroke="#e0a100" stroke-width="3"/></svg>';
+  var MOEDA = '<img class="moeda" src="imagens/elementos/moeda.webp" alt="">';
 
   // ---------- Avatar em camadas (como em "Meu avatar") ----------
   var palco = document.getElementById('avatar');

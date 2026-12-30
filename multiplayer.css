@@ -52,7 +52,7 @@
 .barra b { position: absolute; inset: 0; text-align: center; font-size: 1.3cqw; line-height: 1.65cqw; }
 .pe-missao { display: flex; align-items: center; justify-content: space-between; gap: .6cqw; height: 3.4cqw; margin-top: .5cqw; font-size: 1.3cqw; font-weight: 800; }
 .premio { display: flex; align-items: center; gap: .4cqw; }
-.premio svg, .premio canvas { width: 3cqw; height: 3cqw; }
+.premio svg, .premio canvas, .premio img { width: 3cqw; height: 3cqw; object-fit: contain; }
 .resgatar { padding: .3cqw 1.3cqw; font: 800 1.4cqw "Baloo 2", sans-serif; color: #fff; background: #c2255c; border: .2cqw solid #fff; border-radius: 1.2cqw; box-shadow: 0 .3cqw 0 #8c1a43; cursor: pointer; }
 .resgatar:hover, .resgatar:focus-visible { background: #a61e4d; outline: .25cqw solid #2b2118; }
 .vazio-multi { font-size: 1.8cqw; font-weight: 700; text-align: center; }

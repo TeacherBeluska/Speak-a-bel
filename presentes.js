@@ -76,11 +76,14 @@ var Presentes = (function () {
   }
 
   // Moeda da recompensa de missão (mesmas cores da moeda da loja).
+  // Moeda: imagem "moeda" do design ELEMENTOS VISUAIS do Canva.
   function desenharMoeda(cv) {
-    var c = cv.getContext('2d');
-    c.lineWidth = 14; c.fillStyle = '#ffd23f'; c.strokeStyle = '#7a5534';
-    c.beginPath(); c.arc(200, 200, 150, 0, 7); c.fill(); c.stroke();
-    c.strokeStyle = '#e0a100'; c.lineWidth = 18; c.beginPath(); c.arc(200, 200, 100, 0, 7); c.stroke();
+    var img = new Image();
+    img.onload = function () {
+      var e = Math.min(cv.width * .8 / img.width, cv.height * .8 / img.height), w = img.width * e, h = img.height * e;
+      cv.getContext('2d').drawImage(img, (cv.width - w) / 2, (cv.height - h) / 2, w, h);
+    };
+    img.src = 'imagens/elementos/moeda.webp';
   }
 
   function fechar() {

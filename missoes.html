@@ -40,7 +40,7 @@
     var POR_PAGINA = 6, pagina = 0, missoes = [];
     var UNIDADE = { partidas: ['game', 'games'], acertos: ['correct answer', 'correct answers'], duelos: ['match', 'matches'], colegas: ['classmate', 'classmates'] };
     var ESTADO = { andamento: 'IN PROGRESS', breve: 'COMING SOON!', resgatada: 'REWARD COLLECTED' };
-    var MOEDA = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="18" fill="#ffd23f" stroke="#7a5534" stroke-width="2.5"/><circle cx="24" cy="24" r="12" fill="none" stroke="#e0a100" stroke-width="3"/></svg>';
+    var MOEDA = '<img src="imagens/elementos/moeda.webp" alt="">';
     var area = document.getElementById('missoes');
 
     function paginas() { return Math.max(1, Math.ceil(missoes.length / POR_PAGINA)); }

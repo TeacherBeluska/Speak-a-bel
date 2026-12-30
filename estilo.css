@@ -139,7 +139,7 @@ body.tela-menu { --prop: 1.6596; }
 }
 /* Virada da folha no livro de folha única: a metade do mapa vira e, por baixo e no verso, aparece papel liso. */
 .livro-menu .folha { left: 50%; top: 6.5%; width: 41%; height: 85%; }
-.livro-menu .folha .face { background-image: url("imagens/fundos/livro_menu_ilustrado.webp"); background-size: 243.9% 117.6%; }
+.livro-menu .folha .face { background-image: url("imagens/fundos/livro_menu_ilustrado_enfeitado.webp"); background-size: 243.9% 117.6%; }
 .livro-menu .folha .frente { background-position: 84.7% 43.4%; }
 .livro-menu .folha .verso { background: #fcecd0; }
 .livro-menu.virando.esq .folha { left: 9%; top: 6.5%; }
@@ -170,6 +170,27 @@ body.tela-menu { --prop: 1.6596; }
   z-index: 2;
   transform-origin: 50% 90%;
 }
+/* Enfeites do mapa (decisão de Bel, 2026-12-30): movimento lento e contínuo, cada um num tempo diferente. */
+.enfeite { position: absolute; pointer-events: none; z-index: 1; transform-origin: 50% 100%; }
+.enfeite.balanca { animation: enfeite-balanca 3.6s ease-in-out infinite; }
+.enfeite.leve { animation: enfeite-leve 4.6s ease-in-out infinite; }
+.enfeite.voa { transform-origin: 50% 50%; animation: enfeite-voa 2.6s ease-in-out infinite; }
+.enfeite.asas { transform-origin: 50% 50%; animation: enfeite-asas 1.4s ease-in-out infinite; }
+.enfeite.lagarta { transform-origin: 0 100%; animation: enfeite-lagarta 1.8s ease-in-out infinite; }
+.enfeite.caracol { animation: enfeite-caracol 9s ease-in-out infinite alternate; }
+@keyframes enfeite-balanca { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes enfeite-leve { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
+@keyframes enfeite-voa { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-12%) rotate(4deg); } }
+@keyframes enfeite-asas {
+  0%, 100% { transform: translateY(0) scaleX(1); }
+  25% { transform: translateY(-4%) scaleX(.78); }
+  50% { transform: translateY(-7%) scaleX(1); }
+  75% { transform: translateY(-4%) scaleX(.78); }
+}
+@keyframes enfeite-lagarta { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(1.07); } }
+@keyframes enfeite-caracol { from { transform: translateX(-4%); } to { transform: translateX(6%); } }
+@media (prefers-reduced-motion: reduce) { .enfeite { animation: none !important; } }
+
 /* Balanço leve ao passar o mouse (decisão de Bel, 2026-12-30). O salto do clique vem depois e tem prioridade. */
 .estrutura.balanca { opacity: 1; animation: balanca-estrutura 1.6s ease-in-out infinite; }
 @keyframes balanca-estrutura {

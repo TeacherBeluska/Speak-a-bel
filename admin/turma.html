@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>SPEAK-A-BEL! - Turma</title>
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body class="painel" hidden>
+  <nav id="menu-lateral" class="menu-lateral"></nav>
+  <main class="conteudo">
+    <a class="voltar" href="turmas.html">← Classes</a>
+    <div class="cabecalho">
+      <h1 id="titulo">Turma</h1>
+      <button id="novo" type="button" class="principal">Add new student</button>
+    </div>
+    <section class="cards" id="cards"></section>
+    <h2>Alunos</h2>
+    <div id="alunos"></div>
+    <p class="nota">Ranking, desempenho individual e histórico de jogos da turma entram nas próximas etapas, quando as partidas passarem a ser registradas.</p>
+  </main>
+  <dialog id="dlg-aluno"></dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="admin-comum.js"></script>
+  <script src="alunos-comum.js"></script>
+  <script>
+    var turmaId = Number(new URLSearchParams(location.search).get('id'));
+
+    async function indicadores() {
+      var r = await sb.rpc('painel_resumo_turma', { p_turma_id: turmaId });
+      var cards = document.getElementById('cards');
+      if (r.error) { cards.innerHTML = '<p class="erro">Não foi possível carregar os indicadores.</p>'; return; }
+      var d = r.data;
+      cards.innerHTML = [
+        ['Alunos cadastrados', d.total_alunos],
+        ['Alunos que já jogaram', d.alunos_que_jogaram],
+        ['Jogos realizados', d.partidas_concluidas],
+        ['Média de aproveitamento', d.media_aproveitamento == null ? '—' : d.media_aproveitamento + '%']
+      ].map(function (i) {
+        return '<div class="card"><span class="valor">' + i[1] + '</span><span class="rotulo">' + i[0] + '</span></div>';
+      }).join('');
+    }
+
+    (async function () {
+      var perfil = await exigirAdmin();
+      if (!perfil) return;
+      montarMenu('classes', perfil);
+      var rt = await sb.from('turmas').select('nome, serie, arquivada').eq('id', turmaId).maybeSingle();
+      if (!rt.data) { location.replace('turmas.html'); return; }
+      document.getElementById('titulo').textContent = rt.data.nome + (rt.data.arquivada ? ' (arquivada)' : '');
+      document.title = 'SPEAK-A-BEL! - ' + rt.data.nome;
+      var botaoNovo = document.getElementById('novo');
+      if (rt.data.arquivada) botaoNovo.hidden = true;
+      document.body.hidden = false;
+
+      indicadores();
+      await ListaAlunos.montar({ container: document.getElementById('alunos'), turmaId: turmaId, mostrarTurma: false, aoMudar: indicadores });
+      botaoNovo.onclick = ListaAlunos.novo;
+    })();
+  </script>
+</body>
+</html>

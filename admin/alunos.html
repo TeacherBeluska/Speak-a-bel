@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>SPEAK-A-BEL! - Students</title>
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body class="painel" hidden>
+  <nav id="menu-lateral" class="menu-lateral"></nav>
+  <main class="conteudo">
+    <div class="cabecalho">
+      <h1>Students</h1>
+      <button id="novo" type="button" class="principal">Add new student</button>
+    </div>
+    <label class="filtro">Turma: <select id="filtro-turma"><option value="">Todas</option></select></label>
+    <div id="alunos"></div>
+  </main>
+  <dialog id="dlg-aluno"></dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="admin-comum.js"></script>
+  <script src="alunos-comum.js"></script>
+  <script>
+    (async function () {
+      var perfil = await exigirAdmin();
+      if (!perfil) return;
+      montarMenu('students', perfil);
+      document.body.hidden = false;
+
+      var filtro = document.getElementById('filtro-turma');
+      var rt = await sb.from('turmas').select('id, nome').order('serie').order('nome');
+      (rt.data || []).forEach(function (t) {
+        filtro.insertAdjacentHTML('beforeend', '<option value="' + t.id + '">' + esc(t.nome) + '</option>');
+      });
+
+      async function mostrar() {
+        await ListaAlunos.montar({
+          container: document.getElementById('alunos'),
+          turmaId: filtro.value ? Number(filtro.value) : null,
+          mostrarTurma: true
+        });
+      }
+      filtro.onchange = mostrar;
+      document.getElementById('novo').onclick = ListaAlunos.novo;
+      await mostrar();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SPEAK-A-BEL!</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #3a4a5c; }
+    iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+  </style>
+</head>
+<body>
+  <!-- Moldura do site dos alunos (decisão de Bel, 2026-12-28): as páginas abrem dentro deste quadro, que nunca é trocado.
+       Assim a tela cheia, pedida pelo marcador rosa do livro (tela-cheia.js), continua nas trocas de página e só termina
+       quando a criança aperta o marcador de novo ou a tecla Esc. -->
+  <iframe id="pagina" title="SPEAK-A-BEL!"></iframe>
+  <script>
+    var quadro = document.getElementById('pagina');
+    var CHAVE = 'speakabel-pagina';
+    var raiz = document.documentElement;
+    var pedir = raiz.requestFullscreen || raiz.webkitRequestFullscreen;
+    var sair = document.exitFullscreen || document.webkitExitFullscreen;
+    var permitido = !!(pedir && sair && (document.fullscreenEnabled || document.webkitFullscreenEnabled));
+    function ativo() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+    // Só páginas do próprio site (nome.html, com ou sem parâmetros).
+    function valida(p) { return typeof p === 'string' && /^[a-z0-9_-]+\.html(\?[^#]*)?$/i.test(p); }
+
+    // Página a abrir: a pedida no endereço (?p=) ou, ao recarregar, a última aberta nesta aba; senão, o login.
+    var pedida = new URLSearchParams(location.search).get('p');
+    var guardada = null;
+    try { guardada = sessionStorage.getItem(CHAVE); } catch (e) {}
+    quadro.src = valida(pedida) ? pedida : (valida(guardada) ? guardada : 'index.html');
+    // Tira o ?p= do endereço, para que recarregar volte à última página aberta, e não à primeira.
+    if (pedida !== null) history.replaceState(null, '', location.pathname);
+
+    function enviarEstado() {
+      if (quadro.contentWindow) quadro.contentWindow.postMessage({ tipo: 'tela-cheia-estado', ativo: ativo(), permitido: permitido }, '*');
+    }
+    window.addEventListener('message', function (e) {
+      if (e.source !== quadro.contentWindow) return;
+      var d = e.data || {};
+      if (d.tipo === 'pagina') {
+        if (valida(d.pagina)) { try { sessionStorage.setItem(CHAVE, d.pagina); } catch (x) {} }
+        if (d.titulo) document.title = d.titulo;
+        enviarEstado();
+      } else if (d.tipo === 'tela-cheia' && permitido) {
+        if (ativo()) { sair.call(document); return; }
+        var pedido = pedir.call(raiz);
+        if (pedido && pedido.catch) pedido.catch(function () {});
+      }
+    });
+    document.addEventListener('fullscreenchange', enviarEstado);
+    document.addEventListener('webkitfullscreenchange', enviarEstado);
+  </script>
+</body>
+</html>

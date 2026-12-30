@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>SPEAK-A-BEL! - Missions</title>
+  <link rel="stylesheet" href="admin.css">
+  <style>
+    .miniatura { width: 48px; height: 48px; object-fit: contain; }
+    .tabela td.livre { white-space: normal; min-width: 190px; }
+    .miniatura-escolha:has(:checked) { border-color: #e85a8a; }
+    .galeria { max-height: 34vh; overflow-y: auto; }
+    .dupla { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .formulario label.marcar { flex-direction: row; align-items: center; gap: 8px; }
+    #dlg-missao { width: min(680px, 94vw); }
+    #dlg-alunos { width: min(820px, 94vw); }
+    #dlg-alunos .formulario > div { max-height: 60vh; overflow: auto; }
+  </style>
+</head>
+<body class="painel" hidden>
+  <nav id="menu-lateral" class="menu-lateral"></nav>
+  <main class="conteudo">
+    <a class="voltar" href="conteudo.html">&larr; Content Management</a>
+    <div class="cabecalho"><h1>Missions</h1><button id="nova" type="button" class="principal">Add mission</button></div>
+    <p class="nota-topo">As missões valem para todas as séries. Mudar a recompensa ou a quantidade vale para quem ainda não concluiu; mudar o objetivo recomeça a contagem.
+      O que já foi concluído ou resgatado não se perde.</p>
+    <p id="sem-jogo" class="nota-topo" hidden>Missões de 1VS1 aparecem para os alunos como "Coming soon!" até existir um jogo 1VS1 ativo.</p>
+    <div id="lista"></div>
+  </main>
+  <dialog id="dlg-missao"></dialog>
+  <dialog id="dlg-alunos"></dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="admin-comum.js"></script>
+  <script src="../avatar-itens.js"></script>
+  <script>
+    var OBJETIVOS = [['partidas', 'Concluir partidas'], ['acertos', 'Acertar perguntas'], ['duelos', 'Jogar partidas 1VS1'], ['colegas', '1VS1 com colegas diferentes']];
+    var TIPOS = [['moedas', 'Moedas'], ['item', 'Item do avatar'], ['caixa', 'Caixa surpresa']];
+    var ILUSTRACOES = [['medalha', 'Medalha'], ['trofeu', 'Troféu'], ['insignia', 'Insígnia'], ['megafone', 'Megafone'], ['moedas', 'Moedas']];
+    var missoes = [], jogos = [], itens = [], feitas = {};
+    var dlg = document.getElementById('dlg-missao'), dlgAlunos = document.getElementById('dlg-alunos'), lista = document.getElementById('lista');
+
+    // Endereço da imagem cadastrada no painel (Shop), arquivo do site ou do Storage.
+    function imagemItem(i) { return enderecoImagem(i.imagem); }
+    function rotulo(pares, id) { return (pares.find(function (p) { return p[0] === id; }) || [])[1] || id; }
+    function opcoes(pares, atual) {
+      return pares.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(atual == null ? '' : atual) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('');
+    }
+    function regra(m) {
+      return rotulo(OBJETIVOS, m.objetivo) + ': ' + m.quantidade + (m.nivel_numero ? ' · nível ' + m.nivel_numero : '') +
+        (m.jogo_id ? ' · ' + rotulo(jogos, m.jogo_id) : '') + (m.pontuacao_minima ? ' · ' + m.pontuacao_minima + '+ pontos' : '') + (m.sem_erros ? ' · sem erros' : '');
+    }
+    function recompensa(m) {
+      return m.recompensa_tipo === 'moedas' ? m.moedas + ' moedas' : m.recompensa_tipo === 'item' ? 'Item: ' + m.item_id : 'Caixa surpresa (' + m.caixa_itens.length + (m.caixa_itens.length === 1 ? ' item)' : ' itens)');
+    }
+
+    async function carregar() {
+      var rs = await Promise.all([
+        sb.from('missoes').select('*').eq('arquivada', false).order('ordem').order('id'),
+        sb.from('missoes_aluno').select('missao_id, resgatada_em'),
+        sb.from('duelo_jogos').select('id').eq('ativo', true)
+      ]);
+      if (rs.some(function (r) { return r.error; })) { lista.innerHTML = '<p class="erro">Não foi possível carregar as missões.</p>'; return; }
+      missoes = rs[0].data; feitas = {};
+      rs[1].data.forEach(function (f) {
+        var x = feitas[f.missao_id] = feitas[f.missao_id] || { concluidas: 0, resgatadas: 0 };
+        x.concluidas++; if (f.resgatada_em) x.resgatadas++;
+      });
+      document.getElementById('sem-jogo').hidden = !!rs[2].data.length;
+      if (!missoes.length) { lista.innerHTML = '<p class="vazio">Nenhuma missão.</p>'; return; }
+      lista.innerHTML = '<div class="tabela-rolagem"><table class="tabela"><thead><tr><th></th><th>Ordem</th><th>Missão</th><th>Objetivo</th><th>Recompensa</th><th>Situação</th><th>Concluídas / resgatadas</th><th></th></tr></thead><tbody>' +
+        missoes.map(function (m) {
+          var f = feitas[m.id] || { concluidas: 0, resgatadas: 0 };
+          return '<tr' + (m.ativa ? '' : ' class="inativo"') + '><td><img class="miniatura" src="../imagens/multiplayer/' + m.ilustracao + '.webp" alt=""></td><td>' + m.ordem + '</td>' +
+            '<td class="livre"><b>' + esc(m.nome) + '</b><br>' + esc(m.descricao) + '</td><td class="livre">' + esc(regra(m)) + '</td><td class="livre">' + esc(recompensa(m)) + '</td>' +
+            '<td><span class="etiqueta ' + (m.ativa ? 'ok' : 'desligado') + '">' + (m.ativa ? 'Ativa' : 'Inativa') + '</span>' + (m.repetivel ? '<br>Repetível' : '') + '</td><td>' + f.concluidas + ' / ' + f.resgatadas + '</td>' +
+            '<td><div class="acoes"><button type="button" data-acao="editar" data-id="' + m.id + '">Editar</button><button type="button" data-acao="ativar" data-id="' + m.id + '">' + (m.ativa ? 'Desativar' : 'Ativar') + '</button>' +
+            '<button type="button" data-acao="alunos" data-id="' + m.id + '">Alunos</button><button type="button" data-acao="excluir" data-id="' + m.id + '">Excluir</button></div></td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+
+    async function agir(e) {
+      var b = e.target.closest('[data-acao]');
+      if (!b) return;
+      var m = missoes.find(function (x) { return x.id === Number(b.dataset.id); }), r;
+      if (b.dataset.acao === 'editar') { abrir(m); return; }
+      if (b.dataset.acao === 'alunos') { verAlunos(m); return; }
+      if (b.dataset.acao === 'excluir') {
+        if (!confirm('Excluir a missão "' + m.nome + '"? Ela sai da lista dos alunos; conclusões e recompensas já registradas são mantidas.')) return;
+        r = await sb.from('missoes').delete().eq('id', m.id);
+        // Com histórico, o banco recusa apagar: a missão é só retirada das listas.
+        if (r.error && r.error.code === '23503') r = await sb.from('missoes').update({ arquivada: true, ativa: false }).eq('id', m.id);
+      } else r = await sb.from('missoes').update({ ativa: !m.ativa }).eq('id', m.id);
+      if (r.error) alert('Não foi possível concluir a operação.');
+      carregar();
+    }
+
+    async function verAlunos(m) {
+      var r = await sb.rpc('admin_missao_alunos', { p_missao: m.id });
+      if (r.error) { alert('Não foi possível carregar os alunos.'); return; }
+      dlgAlunos.innerHTML = '<div class="formulario"><h2>' + esc(m.nome) + '</h2><div><table class="tabela"><thead><tr><th>Aluno</th><th>Turma</th><th>Progresso</th><th>Situação</th><th>Concluída</th><th>Resgatada</th><th>Prêmio</th></tr></thead><tbody>' +
+        r.data.map(function (a) {
+          var p = a.premio, aberta = a.vezes && !a.resgatada_em;
+          return '<tr><td>' + esc(a.nome) + '</td><td>' + esc(a.turma) + '</td><td>' + a.progresso + '/' + m.quantidade + '</td><td>' + (aberta ? 'A resgatar' : a.vezes ? 'Resgatada' : 'Em andamento') + (a.vezes > 1 ? ' (' + a.vezes + ' vezes)' : '') + '</td>' +
+            '<td>' + formatarData(a.concluida_em) + '</td><td>' + formatarData(a.resgatada_em) + '</td><td>' + (p ? esc(p.item || p.moedas + ' moedas') : '—') + '</td></tr>';
+        }).join('') + '</tbody></table></div><div class="botoes"><button type="button" class="secundario">Fechar</button></div></div>';
+      dlgAlunos.querySelector('button').onclick = function () { dlgAlunos.close(); };
+      dlgAlunos.showModal();
+    }
+
+    function galeria(nome, tipo, marcados) {
+      return '<div class="galeria">' + itens.map(function (i) {
+        return '<label class="miniatura-escolha" title="' + esc(i.id) + '"><input type="' + tipo + '" name="' + nome + '" value="' + esc(i.id) + '"' + (marcados.indexOf(i.id) >= 0 ? ' checked' : '') + '>' +
+          '<img loading="lazy" src="' + imagemItem(i) + '" alt=""><span>' + esc(i.nome || i.id) + '</span><small>' + esc(i.categoria) + (i.exclusivo ? ' · exclusivo' : '') + '</small></label>';
+      }).join('') + '</div>';
+    }
+    function abrir(m) {
+      var nova = !m;
+      m = m || { ordem: missoes.reduce(function (n, x) { return Math.max(n, x.ordem); }, 0) + 1, nome: '', descricao: '', ilustracao: 'medalha', objetivo: 'partidas', quantidade: 1, recompensa_tipo: 'moedas', moedas: 10, caixa_itens: [], ativa: true };
+      dlg.innerHTML = '<form class="formulario"><h2>' + (nova ? 'Nova missão' : 'Editar missão') + '</h2>' +
+        '<label>Nome (em inglês)<input name="nome" required maxlength="40" value="' + esc(m.nome) + '"></label>' +
+        '<label>Descrição para o aluno (em inglês)<input name="descricao" required maxlength="120" value="' + esc(m.descricao) + '"></label>' +
+        '<div class="dupla"><label>Ilustração<select name="ilustracao">' + opcoes(ILUSTRACOES, m.ilustracao) + '</select></label>' +
+        '<label>Ordem na lista<input name="ordem" type="number" min="0" max="999" required value="' + m.ordem + '"></label></div>' +
+        '<div class="dupla"><label>Objetivo<select name="objetivo">' + opcoes(OBJETIVOS, m.objetivo) + '</select></label>' +
+        '<label>Quantidade necessária<input name="quantidade" type="number" min="1" max="1000" required value="' + m.quantidade + '"></label></div>' +
+        '<div class="dupla" data-niveis><label>Nível<input name="nivel" type="number" min="1" max="99" placeholder="qualquer nível" value="' + (m.nivel_numero || '') + '"></label>' +
+        '<label>Jogo<select name="jogo">' + opcoes([['', 'Qualquer jogo']].concat(jogos), m.jogo_id) + '</select></label></div>' +
+        '<div class="dupla" data-partidas><label>Pontuação mínima da partida<input name="minimo" type="number" min="1" max="100" placeholder="sem mínimo" value="' + (m.pontuacao_minima || '') + '"></label>' +
+        '<label class="marcar"><input name="sem_erros" type="checkbox"' + (m.sem_erros ? ' checked' : '') + '> Só partidas sem nenhum erro</label></div>' +
+        '<label>Tipo de recompensa<select name="tipo">' + opcoes(TIPOS, m.recompensa_tipo) + '</select></label>' +
+        '<label><span data-moedas></span><input name="moedas" type="number" min="1" max="1000" required value="' + m.moedas + '"></label>' +
+        '<div data-item><b>Item</b>' + galeria('item', 'radio', [m.item_id]) + '</div>' +
+        '<div data-caixa><b>Itens da caixa surpresa</b><br><small>O sistema sorteia um deles, entre os que o aluno ainda não tem.</small>' + galeria('caixa', 'checkbox', m.caixa_itens) + '</div>' +
+        '<label class="marcar"><input name="repetivel" type="checkbox"' + (m.repetivel ? ' checked' : '') + '> Missão repetível (recomeça depois do resgate)</label>' +
+        '<label class="marcar"><input name="ativa" type="checkbox"' + (m.ativa ? ' checked' : '') + '> Ativa</label>' +
+        '<p class="erro" data-erro></p><div class="botoes"><button type="button" class="secundario" data-cancelar>Cancelar</button><button type="submit">Salvar</button></div></form>';
+      var f = dlg.querySelector('form');
+      function ver(seletor, sim) { dlg.querySelector(seletor).style.display = sim ? '' : 'none'; }
+      function ajustar() {
+        var o = f.objetivo.value, t = f.tipo.value;
+        ver('[data-niveis]', o === 'partidas' || o === 'acertos'); ver('[data-partidas]', o === 'partidas');
+        ver('[data-item]', t === 'item'); ver('[data-caixa]', t === 'caixa');
+        dlg.querySelector('[data-moedas]').textContent = t === 'moedas' ? 'Quantidade de moedas' : t === 'item' ? 'Moedas pagas se o aluno já tiver o item' : 'Moedas pagas se o aluno já tiver todos os itens da caixa';
+      }
+      f.objetivo.onchange = f.tipo.onchange = ajustar;
+      ajustar();
+      dlg.querySelector('[data-cancelar]').onclick = function () { dlg.close(); };
+      f.onsubmit = async function (e) {
+        e.preventDefault();
+        var o = f.objetivo.value, t = f.tipo.value, erro = f.querySelector('[data-erro]'), item = f.querySelector('[name=item]:checked');
+        var comNivel = o === 'partidas' || o === 'acertos';
+        var caixa = Array.from(f.querySelectorAll('[name=caixa]:checked')).map(function (c) { return c.value; });
+        if (t === 'item' && !item) { erro.textContent = 'Escolha o item.'; return; }
+        if (t === 'caixa' && !caixa.length) { erro.textContent = 'Escolha pelo menos um item para a caixa.'; return; }
+        var dados = { nome: f.nome.value.trim(), descricao: f.descricao.value.trim(), ilustracao: f.ilustracao.value, ordem: Number(f.ordem.value), objetivo: o, quantidade: Number(f.quantidade.value),
+          nivel_numero: comNivel ? Number(f.nivel.value) || null : null, jogo_id: comNivel ? f.jogo.value || null : null,
+          pontuacao_minima: o === 'partidas' ? Number(f.minimo.value) || null : null, sem_erros: o === 'partidas' && f.sem_erros.checked,
+          recompensa_tipo: t, moedas: Number(f.moedas.value), item_id: t === 'item' ? item.value : null, caixa_itens: t === 'caixa' ? caixa : [], repetivel: f.repetivel.checked, ativa: f.ativa.checked };
+        var r = nova ? await sb.from('missoes').insert(dados) : await sb.from('missoes').update(dados).eq('id', m.id);
+        if (r.error) { erro.textContent = 'Não foi possível salvar a missão.'; return; }
+        dlg.close();
+        carregar();
+      };
+      dlg.showModal();
+    }
+
+    (async function () {
+      var perfil = await exigirAdmin();
+      if (!perfil) return;
+      montarMenu('content', perfil);
+      document.body.hidden = false;
+      var rs = await Promise.all([sb.from('jogos').select('id, nome').order('ordem'), sb.from('loja_itens').select('id, categoria, exclusivo, nome, imagem').order('categoria').order('id')]);
+      jogos = (rs[0].data || []).map(function (j) { return [j.id, j.nome]; });
+      itens = rs[1].data || [];
+      document.getElementById('nova').onclick = function () { abrir(null); };
+      lista.onclick = agir;
+      carregar();
+    })();
+  </script>
+</body>
+</html>

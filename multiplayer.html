@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SPEAK-A-BEL! - Multiplayer</title>
+  <script src="tela-cheia.js"></script>
+  <script>
+    // Sem login, volta para a tela de entrada.
+    if (!sessionStorage.getItem('login')) { window.location.replace('index.html'); }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Patrick+Hand+SC&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="estilo.css">
+  <link rel="stylesheet" href="multiplayer.css">
+</head>
+<body class="tela-multi">
+  <div class="mesa">
+  <main class="livro livro-multi">
+    <div class="area">
+      <!-- Peças do modelo livro_multiplayer (Canva), nas posições originais, sobre o livro livro_menu. -->
+      <img class="arte" src="imagens/multiplayer/livro_multiplayer_arte.webp" alt="">
+      <section id="ranking" aria-label="Ranking" aria-live="polite"></section>
+      <button id="subir" class="paginar" style="top: 20.4cqw;" type="button" aria-label="Previous places" hidden>&#9650;</button>
+      <span id="faixa" class="faixa-lugares mao" hidden></span>
+      <button id="descer" class="paginar" style="top: 45.6cqw;" type="button" aria-label="Next places" hidden>&#9660;</button>
+
+      <section class="perfil" aria-label="My profile">
+        <canvas id="meu-avatar" role="img" aria-label="My avatar"></canvas>
+        <div class="dados mao"><span id="meu-nome"></span><span id="meus-pontos"></span><span id="minha-posicao"></span></div>
+      </section>
+      <p id="erro" class="erro-multi" hidden>Could not load the ranking. Check the internet and try again.</p>
+    </div>
+
+    <!-- Áreas clicáveis sobre as ilustrações do megafone e das moedas. -->
+    <a class="ponto" href="duelo.html" style="left: 71%; top: 51.3%; width: 35.6%; height: 20.6%;" aria-label="1VS1"></a>
+    <a class="ponto" href="missoes.html" style="left: 71%; top: 73.6%; width: 35.6%; height: 20.6%;" aria-label="Missions"></a>
+    <div class="area" style="pointer-events: none;"><span id="resgates" class="aviso-resgate" hidden></span></div>
+
+    <!-- Abas da ilustração: X e seta esquerda = menu; seta direita = configurações. -->
+    <a class="aba aba-x" href="menu.html" data-virar="esq" aria-label="Close and go back to the main menu"></a>
+    <a class="aba aba-esquerda" href="menu.html" data-virar="esq" aria-label="Back to the main menu"></a>
+    <a class="aba aba-direita" href="configuracoes.html" aria-label="Settings"></a>
+    <!-- Folha que vira ao sair da página (mesma transição do menu). -->
+    <div class="folha" aria-hidden="true"><div class="face frente"></div><div class="face verso"></div><div class="sombra"></div></div>
+  </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="admin/supabase-config.js"></script>
+  <script src="supabase-aluno.js"></script>
+  <script src="avatar-itens.js"></script>
+  <script src="avatar-desenho.js"></script>
+  <script src="multiplayer-comum.js"></script>
+  <script>
+    // Ranking da série (10 primeiros), 3 lugares por vez nas faixas do livro, sem rolar.
+    var POR_VEZ = 3, inicio = 0, ranking = [];
+    var ALTURA = [14.3, 26.75, 39.85]; // topo do avatar em cada faixa, em cqw
+    function el(id) { return document.getElementById(id); }
+    function pontos(n) { return Number(n).toLocaleString('en-US'); }
+
+    function mostrarRanking() {
+      if (inicio >= ranking.length) inicio = 0;
+      var lista = el('ranking');
+      lista.innerHTML = '';
+      ranking.slice(inicio, inicio + POR_VEZ).forEach(function (a, i) {
+        var d = document.createElement('div'), p = Number(a.posicao);
+        d.className = 'lugar' + (p === 1 ? ' trofeu' : '') + (a.eu ? ' eu' : '');
+        d.style.top = ALTURA[i] + 'cqw';
+        d.innerHTML = '<img class="medalha" src="imagens/multiplayer/' + (p === 1 ? 'trofeu' : p < 4 ? 'medalha' + p : 'medalha_lisa') + '.webp" alt="#' + p + '">' +
+          (p > 3 ? '<span class="numero mao" aria-hidden="true">' + p + '</span>' : '') + '<canvas aria-hidden="true"></canvas>' +
+          '<div class="dados mao"><span class="nome">' + escapar(a.nome) + '</span><span>' + pontos(a.pontos) + '</span><small>points</small></div>';
+        lista.appendChild(d);
+        desenharAvatar(d.querySelector('canvas'), a.avatar);
+        caber(d.querySelector('.nome'));
+      });
+      var mais = ranking.length > POR_VEZ;
+      el('subir').hidden = el('descer').hidden = el('faixa').hidden = !mais;
+      el('subir').disabled = !inicio;
+      el('descer').disabled = inicio + POR_VEZ >= ranking.length;
+      el('faixa').textContent = (inicio + 1) + (inicio + 1 < ranking.length ? '–' + Math.min(inicio + POR_VEZ, ranking.length) : '');
+    }
+    el('subir').onclick = function () { inicio -= POR_VEZ; mostrarRanking(); };
+    el('descer').onclick = function () { inicio += POR_VEZ; mostrarRanking(); };
+
+    var ultimo = '';
+    function carregar() {
+      sbAluno.rpc('multiplayer').then(function (r) {
+        if (r.error) throw r.error;
+        el('erro').hidden = true;
+        var texto = JSON.stringify(r.data);
+        if (texto === ultimo) return;
+        ultimo = texto;
+        var eu = r.data.eu;
+        ranking = r.data.ranking || [];
+        el('meu-nome').textContent = eu.nome;
+        el('meus-pontos').textContent = pontos(eu.pontos) + ' points';
+        el('minha-posicao').textContent = '#' + eu.posicao + ' place';
+        ['meu-nome', 'meus-pontos', 'minha-posicao'].forEach(function (id) { caber(el(id)); });
+        desenharAvatar(el('meu-avatar'), eu.avatar);
+        el('resgates').hidden = !r.data.resgates;
+        el('resgates').textContent = r.data.resgates;
+        mostrarRanking();
+      }).catch(function (e) { console.warn('MULTIPLAYER:', e); el('erro').hidden = !!ranking.length; });
+    }
+    carregar();
+    // Com a página aberta, a classificação se atualiza sozinha.
+    setInterval(function () { if (!document.hidden) carregar(); }, 20000);
+    window.addEventListener('pageshow', function (e) { if (e.persisted) carregar(); });
+  </script>
+</body>
+</html>

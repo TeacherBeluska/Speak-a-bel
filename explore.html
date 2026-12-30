@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SPEAK-A-BEL! - Explore</title>
+  <script src="tela-cheia.js"></script>
+  <script>
+    // Sem login, volta para a tela de entrada.
+    if (!sessionStorage.getItem('login')) { window.location.replace('index.html'); }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body class="tela-explore">
+  <!-- Livro aberto: a mesma ilustração livro_menu do menu. Página esquerda = perfil; página direita = níveis. -->
+  <div class="mesa">
+  <main class="livro livro-explore">
+    <section class="pagina pagina-esquerda" aria-label="My profile">
+      <div class="retrato">
+        <span class="fita fita-1" aria-hidden="true"></span>
+        <span class="fita fita-2" aria-hidden="true"></span>
+        <canvas id="retrato" width="360" height="360" role="img" aria-label="My avatar"></canvas>
+        <span id="nome" class="etiqueta-nome"></span>
+      </div>
+      <div class="indicadores">
+        <div class="indicador">
+          <svg class="indicador-icone" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4l5.9 12.6 13.6 1.6-10 9.4 2.7 13.6L24 34.4 11.8 41.2l2.7-13.6-10-9.4 13.6-1.6z" fill="#ffc83d" stroke="#7a5534" stroke-width="2.5" stroke-linejoin="round"/></svg>
+          <b id="estrelas">–</b>
+          <small>TOTAL STARS</small>
+        </div>
+        <div class="indicador">
+          <svg class="indicador-icone" viewBox="0 0 48 48" aria-hidden="true"><path d="M16 4h16l-4 14h-8z" fill="#e85a8a" stroke="#7a5534" stroke-width="2.5" stroke-linejoin="round"/><circle cx="24" cy="31" r="13" fill="#ffc83d" stroke="#7a5534" stroke-width="2.5"/><path d="M24 24l2.2 4.6 5 .6-3.7 3.4 1 5L24 35.1l-4.5 2.5 1-5-3.7-3.4 5-.6z" fill="#fff3b0"/></svg>
+          <b id="posicao">–</b>
+          <small>CLASS RANK</small>
+        </div>
+        <div class="indicador">
+          <svg class="indicador-icone" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="18" fill="#ffd23f" stroke="#7a5534" stroke-width="2.5"/><circle cx="24" cy="24" r="12" fill="none" stroke="#e0a100" stroke-width="3"/><path d="M19 17a8 8 0 0 1 6-2" stroke="#fff3b0" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+          <b id="moedas">–</b>
+          <small>TOTAL COINS</small>
+        </div>
+      </div>
+    </section>
+
+    <section class="pagina pagina-direita" aria-label="Levels">
+      <h1 class="titulo-pagina">LEVELS</h1>
+      <div id="niveis" class="grade-niveis"></div>
+      <p id="erro" class="erro-pagina" hidden>Could not load your progress. Check the internet and try again.</p>
+    </section>
+
+    <!-- Setas da própria ilustração: esquerda = menu principal; direita = configurações (como no menu). -->
+    <a class="aba aba-esquerda" href="menu.html" data-virar="esq" aria-label="Back to the main menu"><span class="seta-texto" aria-hidden="true">&larr;</span></a>
+    <a class="aba aba-direita" href="configuracoes.html" aria-label="Settings"><span class="seta-texto" aria-hidden="true">&rarr;</span></a>
+
+    <!-- Folha que vira ao sair da página (mesma transição do menu). -->
+    <div class="folha" aria-hidden="true"><div class="face frente"></div><div class="face verso"></div><div class="sombra"></div></div>
+  </main>
+  </div>
+
+  <div id="janela" class="fundo-janela" hidden>
+    <div class="janela" role="dialog" aria-modal="true" aria-labelledby="janela-titulo">
+      <h2 id="janela-titulo"></h2>
+      <p id="janela-texto"></p>
+      <div class="janela-botoes">
+        <button id="janela-ok" class="opcao opcao-sair" type="button">GOT IT</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="admin/supabase-config.js"></script>
+  <script src="supabase-aluno.js"></script>
+  <script src="avatar-itens.js"></script>
+  <script src="avatar-desenho.js"></script>
+  <script src="avatar-armazenamento.js"></script>
+  <script>
+    // Os níveis vêm do banco (meu_progresso): níveis arquivados no painel não aparecem;
+    // nível sem versão publicada ou desativado no Content Management mostra "Coming soon!".
+    // Retrato: recorte quadrado da cabeça e dos ombros nos PNGs de 512 x 512 px [x, y, largura, altura].
+    var RECORTE_RETRATO = [111, 28, 270, 270];
+
+    var livro = document.querySelector('.livro');
+    var grade = document.getElementById('niveis');
+    var semMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var telaEstreita = window.matchMedia('(orientation: portrait) and (max-width: 600px)');
+
+    // Sai da página: a folha da direita vira (0,75 s) e só depois a página troca, como no menu.
+    // esq = seta da esquerda: a folha da esquerda vira para a direita.
+    function irPara(url, esq) {
+      if (semMovimento || telaEstreita.matches) { window.location.href = url; return; }
+      if (livro.classList.contains('virando')) return;
+      livro.classList.toggle('esq', !!esq);
+      livro.classList.add('virando');
+      setTimeout(function () { window.location.href = url; }, 750);
+    }
+    livro.querySelectorAll('a.aba').forEach(function (link) {
+      link.addEventListener('click', function (e) { e.preventDefault(); irPara(link.href, link.dataset.virar === 'esq'); });
+    });
+
+    // Janela de aviso (nível bloqueado ou ainda não preparado).
+    var janela = document.getElementById('janela');
+    function aviso(titulo, texto) {
+      document.getElementById('janela-titulo').textContent = titulo;
+      document.getElementById('janela-texto').textContent = texto;
+      janela.hidden = false;
+      document.getElementById('janela-ok').focus();
+    }
+    document.getElementById('janela-ok').addEventListener('click', function () { janela.hidden = true; });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') janela.hidden = true; });
+
+    var CADEADO = '<svg class="cadeado" viewBox="0 0 48 48" aria-hidden="true">' +
+      '<path d="M15 22v-6a9 9 0 0 1 18 0v6" fill="none" stroke="#5b3a1e" stroke-width="4" stroke-linecap="round"/>' +
+      '<rect x="9" y="21" width="30" height="22" rx="5" fill="#c99a4b" stroke="#5b3a1e" stroke-width="3"/>' +
+      '<circle cx="24" cy="30" r="3.5" fill="#5b3a1e"/><path d="M24 32v6" stroke="#5b3a1e" stroke-width="3" stroke-linecap="round"/></svg>';
+
+    function montarNiveis(dados) {
+      grade.innerHTML = '';
+      (dados.niveis || []).forEach(function (nv) {
+        var i = nv.numero;
+        var aberto = !!(nv && nv.desbloqueado);
+        var bt = document.createElement('button');
+        bt.type = 'button';
+        bt.className = 'nivel' + (aberto ? '' : ' bloqueado') + (nv && nv.concluido ? ' concluido' : '');
+        bt.innerHTML = '<span class="nivel-numero">' + i + '</span>' + (aberto ? '' : CADEADO);
+        bt.setAttribute('aria-label', 'Level ' + i + (aberto ? '' : ' (locked)'));
+        bt.addEventListener('click', (function (numero, aberto, publicado) {
+          return function () {
+            if (!aberto) {
+              aviso('Oops!', 'This level is locked! Complete the previous levels to unlock it and continue your adventure!');
+            } else if (!publicado) {
+              aviso('Coming soon!', 'This level is not ready yet. Come back soon to continue your adventure!');
+            } else {
+              irPara('niveis.html?nivel=' + numero);
+            }
+          };
+        })(i, aberto, !!nv.publicado));
+        grade.appendChild(bt);
+      });
+    }
+
+    // Lê do banco a cada vez que a página aparece (inclusive ao voltar pelo navegador),
+    // para mostrar sempre as estrelas, moedas, posição e níveis mais recentes.
+    function carregar() {
+      sbAluno.rpc('meu_progresso').then(function (r) {
+        if (r.error) throw r.error;
+        var d = r.data;
+        document.getElementById('erro').hidden = true;
+        document.getElementById('nome').textContent = String(d.nome || '').trim().split(/\s+/)[0];
+        document.getElementById('estrelas').textContent = d.estrelas;
+        document.getElementById('moedas').textContent = d.moedas;
+        document.getElementById('posicao').textContent = d.posicao ? '#' + d.posicao : '–';
+        montarNiveis(d);
+      }).catch(function (e) {
+        console.warn('EXPLORE:', e);
+        document.getElementById('erro').hidden = false;
+      });
+      ArmazenamentoAvatar.carregar().then(function (salvo) {
+        // Sem personalização salva, usa o avatar padrão da plataforma.
+        return AvatarDesenho.retrato(document.getElementById('retrato'), salvo || AVATAR_PADRAO, RECORTE_RETRATO);
+      });
+    }
+    carregar();
+    window.addEventListener('pageshow', function (e) {
+      livro.classList.remove('virando', 'esq');
+      if (e.persisted) carregar();
+    });
+  </script>
+</body>
+</html>

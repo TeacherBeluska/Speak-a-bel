@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SPEAK-A-BEL! - Menu</title>
+  <script src="tela-cheia.js"></script>
+  <link rel="stylesheet" href="estilo.css">
+  <script>
+    // Sem login, volta para a tela de entrada.
+    if (!sessionStorage.getItem('login')) { window.location.replace('index.html'); }
+  </script>
+</head>
+<body class="tela-menu">
+  <!-- Mesa de madeira com as bordas recortadas (tampo de madeira) em volta do livro. -->
+  <div class="mesa">
+  <!-- Livro com o mapa já desenhado: ilustração livro_menu_ilustrado como imagem de fundo de .livro-menu (ver estilo.css). -->
+  <main class="livro livro-menu">
+    <!-- Áreas clicáveis do mapa, em % do livro (centro, largura e altura). -->
+    <a class="ponto" href="explore.html" style="left: 65.4%; top: 35.9%; width: 10%; height: 28%;" aria-label="EXPLORE"></a>
+    <a class="ponto" href="avatar.html" style="left: 49%; top: 47%; width: 14%; height: 22%;" aria-label="Meu avatar"></a>
+    <a class="ponto" href="loja.html" style="left: 46.8%; top: 20.6%; width: 12%; height: 18%;" aria-label="Loja do avatar"></a>
+    <a class="ponto" href="multiplayer.html" style="left: 34.2%; top: 39.3%; width: 13%; height: 27%;" aria-label="MULTIPLAYER"></a>
+
+    <!-- Abas da própria ilustração: áreas clicáveis transparentes (provisórias, até as novas ilustrações). -->
+    <button id="aba-sair" class="aba" type="button" style="left: 94.3%; top: 14.6%;" aria-label="Sair e voltar à tela de login"></button>
+    <a class="aba" href="informacoes.html" data-virar="esq" style="left: 4%; top: 70.1%;" aria-label="Informações do jogo"></a>
+    <a class="aba" href="configuracoes.html" style="left: 95.8%; top: 70.1%;" aria-label="Configurações"></a>
+
+    <!-- Folha que vira ao clicar no mapa e nas setas (ver estilo.css). -->
+    <div class="folha" aria-hidden="true"><div class="face frente"></div><div class="face verso"></div><div class="sombra"></div></div>
+  </main>
+  </div>
+
+  <div id="janela-sair" class="fundo-janela" hidden>
+    <div class="janela" role="dialog" aria-modal="true" aria-labelledby="janela-titulo">
+      <h2 id="janela-titulo">Sair?</h2>
+      <p>Você quer mesmo sair e voltar para a tela de login?</p>
+      <div class="janela-botoes">
+        <button id="sair-confirmar" class="opcao opcao-sair" type="button">SIM, SAIR</button>
+        <button id="sair-cancelar" class="opcao opcao-cancelar" type="button">CANCELAR</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Saudação "Hello, <login>!" e botão "Sair" retirados do topo (regra: tudo no livro); a saudação será configurada depois.
+    function sair() {
+      sessionStorage.removeItem('login');
+      window.location.href = 'index.html';
+    }
+
+    // X do livro: pede confirmação antes de sair.
+    var janela = document.getElementById('janela-sair');
+    document.getElementById('aba-sair').addEventListener('click', function () {
+      janela.hidden = false;
+      document.getElementById('sair-cancelar').focus();
+    });
+    document.getElementById('sair-confirmar').addEventListener('click', sair);
+    document.getElementById('sair-cancelar').addEventListener('click', function () { janela.hidden = true; });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !janela.hidden) janela.hidden = true;
+    });
+
+    // Mapa e setas: a folha da direita vira e só depois a página troca. O X (botão) e o "Sair" não viram.
+    var livro = document.querySelector('.livro');
+    var semMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    livro.querySelectorAll('a[href]').forEach(function (link) {
+      link.addEventListener('click', function (e) {
+        if (semMovimento) return;
+        e.preventDefault();
+        if (livro.classList.contains('virando')) return;
+        // Seta da esquerda: a folha da esquerda vira (data-virar="esq").
+        livro.classList.toggle('esq', link.dataset.virar === 'esq');
+        livro.classList.add('virando');
+        setTimeout(function () { window.location.href = link.href; }, 750);
+      });
+    });
+    // Voltar pelo navegador pode reabrir a página guardada com a folha virada.
+    window.addEventListener('pageshow', function () { livro.classList.remove('virando', 'esq'); });
+  </script>
+</body>
+</html>

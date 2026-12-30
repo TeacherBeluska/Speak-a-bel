@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>SPEAK-A-BEL! - Classes</title>
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body class="painel" hidden>
+  <nav id="menu-lateral" class="menu-lateral"></nav>
+  <main class="conteudo">
+    <div class="cabecalho">
+      <h1>Classes</h1>
+      <button id="nova" type="button" class="principal">Add new class</button>
+    </div>
+    <div id="lista"></div>
+    <label class="filtro"><input type="checkbox" id="ver-arquivadas"> Mostrar turmas arquivadas</label>
+  </main>
+  <dialog id="dlg-turma"></dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="admin-comum.js"></script>
+  <script>
+    var verArquivadas = document.getElementById('ver-arquivadas');
+
+    async function listar() {
+      var lista = document.getElementById('lista');
+      var rt = await sb.from('turmas').select('id, nome, serie, arquivada').order('serie').order('nome');
+      var ra = await sb.from('perfis').select('turma_id').eq('papel', 'aluno');
+      if (rt.error || ra.error) { lista.innerHTML = '<p class="erro">Não foi possível carregar as turmas.</p>'; return; }
+      var contagem = {};
+      ra.data.forEach(function (a) { contagem[a.turma_id] = (contagem[a.turma_id] || 0) + 1; });
+      var turmas = rt.data.filter(function (t) { return verArquivadas.checked || !t.arquivada; });
+      if (!turmas.length) { lista.innerHTML = '<p class="vazio">Nenhuma turma.</p>'; return; }
+      lista.innerHTML = '<div class="cards">' + turmas.map(function (t) {
+        return '<div class="card turma' + (t.arquivada ? ' inativo' : '') + '">' +
+          '<a class="valor" href="turma.html?id=' + t.id + '">' + esc(t.nome) + '</a>' +
+          '<span class="rotulo">' + t.serie + 'º ano · ' + (contagem[t.id] || 0) + ' aluno(s)' + (t.arquivada ? ' · arquivada' : '') + '</span>' +
+          '<div class="acoes">' +
+            '<button type="button" data-acao="editar" data-id="' + t.id + '">Editar</button>' +
+            '<button type="button" data-acao="arquivar" data-id="' + t.id + '">' + (t.arquivada ? 'Desarquivar' : 'Arquivar') + '</button>' +
+          '</div></div>';
+      }).join('') + '</div>';
+      lista.querySelectorAll('button[data-acao]').forEach(function (b) {
+        var turma = rt.data.find(function (t) { return t.id === Number(b.dataset.id); });
+        b.onclick = function () { b.dataset.acao === 'editar' ? abrirFormulario(turma) : alternarArquivo(turma); };
+      });
+    }
+
+    function abrirFormulario(turma) {
+      var nova = !turma;
+      var dlg = document.getElementById('dlg-turma');
+      dlg.innerHTML = '<form class="formulario">' +
+        '<h2>' + (nova ? 'Add new class' : 'Editar turma') + '</h2>' +
+        '<label>Nome da turma<input name="nome" maxlength="60" required value="' + esc(nova ? '' : turma.nome) + '"></label>' +
+        '<label>Ano escolar<select name="serie">' + [1, 2, 3, 4, 5].map(function (s) {
+          return '<option value="' + s + '"' + (!nova && turma.serie === s ? ' selected' : '') + '>' + s + 'º ano</option>';
+        }).join('') + '</select></label>' +
+        '<p class="erro" data-erro></p>' +
+        '<div class="botoes"><button type="button" class="secundario" data-cancelar>Cancelar</button><button type="submit">Salvar</button></div></form>';
+      var form = dlg.querySelector('form');
+      dlg.querySelector('[data-cancelar]').onclick = function () { dlg.close(); };
+      form.onsubmit = async function (e) {
+        e.preventDefault();
+        var dados = { nome: form.nome.value.trim(), serie: Number(form.serie.value) };
+        if (!dados.nome) { form.querySelector('[data-erro]').textContent = 'Informe o nome da turma.'; return; }
+        var r = nova ? await sb.from('turmas').insert(dados) : await sb.from('turmas').update(dados).eq('id', turma.id);
+        if (r.error) { form.querySelector('[data-erro]').textContent = 'Não foi possível salvar a turma.'; return; }
+        dlg.close();
+        listar();
+      };
+      dlg.showModal();
+    }
+
+    async function alternarArquivo(turma) {
+      var texto = turma.arquivada
+        ? 'Desarquivar a turma ' + turma.nome + '?'
+        : 'Arquivar a turma ' + turma.nome + '? Ela sai da lista e não recebe novos alunos; alunos e histórico continuam guardados.';
+      if (!confirm(texto)) return;
+      var r = await sb.from('turmas').update({ arquivada: !turma.arquivada }).eq('id', turma.id);
+      if (r.error) alert('Não foi possível alterar a turma.');
+      listar();
+    }
+
+    (async function () {
+      var perfil = await exigirAdmin();
+      if (!perfil) return;
+      montarMenu('classes', perfil);
+      document.body.hidden = false;
+      document.getElementById('nova').onclick = function () { abrirFormulario(null); };
+      verArquivadas.onchange = listar;
+      listar();
+    })();
+  </script>
+</body>
+</html>

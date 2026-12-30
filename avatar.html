@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SPEAK-A-BEL! - Meu avatar</title>
+  <script src="tela-cheia.js"></script>
+  <script>
+    // Sem login, volta para a tela de entrada.
+    if (!sessionStorage.getItem('login')) { window.location.replace('index.html'); }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="estilo.css">
+  <link rel="stylesheet" href="avatar.css">
+</head>
+<body class="tela-avatar">
+  <!-- Livro sem divisória (livro_semdivisoria), como na AVATAR SHOP; sobre o papel, a ilustração quarto_avatar. -->
+  <div class="mesa">
+  <main class="livro livro-avatar">
+    <section class="papel-avatar" aria-label="My avatar">
+      <header class="topo-papel">
+        <h1>MY AVATAR</h1>
+        <button id="salvar" class="botao-salvar" type="button">SAVE</button>
+      </header>
+
+      <div class="vestir">
+        <section class="palco" aria-label="Avatar">
+          <div class="tapete"></div>
+          <div id="avatar" class="avatar"></div>
+        </section>
+
+        <nav id="categorias" class="categorias" role="tablist" aria-label="Categories"></nav>
+
+        <section class="painel" aria-label="Options">
+          <div id="paleta" class="paleta" hidden></div>
+          <div id="itens" class="itens"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- Setas da própria ilustração: esquerda = menu principal; direita = configurações (como na AVATAR SHOP). -->
+    <a class="aba aba-esquerda" href="menu.html" data-virar="esq" aria-label="Back to the main menu"><span class="seta-texto" aria-hidden="true">&larr;</span></a>
+    <a class="aba aba-direita" href="configuracoes.html" aria-label="Settings"><span class="seta-texto" aria-hidden="true">&rarr;</span></a>
+
+    <div class="folha" aria-hidden="true"><div class="face frente"></div><div class="face verso"></div><div class="sombra"></div></div>
+  </main>
+  </div>
+
+  <p id="aviso" class="aviso" role="status" aria-live="polite"></p>
+
+  <div id="janela-sair" class="fundo-janela" hidden>
+    <div class="janela" role="dialog" aria-modal="true" aria-labelledby="janela-titulo">
+      <h2 id="janela-titulo">WAIT!</h2>
+      <p>You haven't saved your character yet. Do you want to save your changes before leaving?</p>
+      <div class="janela-botoes">
+        <button id="sair-salvar" class="opcao opcao-salvar" type="button">SAVE AND LEAVE</button>
+        <button id="sair-sem-salvar" class="opcao opcao-sair" type="button">LEAVE WITHOUT SAVING</button>
+        <button id="sair-cancelar" class="opcao opcao-cancelar" type="button">CANCEL</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="admin/supabase-config.js"></script>
+  <script src="supabase-aluno.js"></script>
+  <script src="avatar-itens.js"></script>
+  <script src="avatar-desenho.js"></script>
+  <script src="avatar-armazenamento.js"></script>
+  <script src="avatar.js"></script>
+</body>
+</html>

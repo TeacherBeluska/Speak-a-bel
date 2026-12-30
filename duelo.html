@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SPEAK-A-BEL! - 1VS1</title>
+  <script src="tela-cheia.js"></script>
+  <script>
+    // Sem login, volta para a tela de entrada.
+    if (!sessionStorage.getItem('login')) { window.location.replace('index.html'); }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Patrick+Hand+SC&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="estilo.css">
+  <link rel="stylesheet" href="multiplayer.css">
+  <link rel="stylesheet" href="duelo.css">
+</head>
+<body class="tela-multi">
+  <div class="mesa">
+  <main class="livro livro-duelo">
+    <div class="area"><section id="duelo" class="duelo" aria-live="polite"></section></div>
+    <button id="fechar" class="aba aba-x" type="button" aria-label="Close and go back to Multiplayer"></button>
+    <button id="voltar" class="aba aba-esquerda" type="button" aria-label="Back to Multiplayer"></button>
+    <!-- Folha que vira ao sair da página (mesma transição do menu). -->
+    <div class="folha" aria-hidden="true"><div class="face frente"></div><div class="face verso"></div><div class="sombra"></div></div>
+  </main>
+  </div>
+
+  <div id="janela" class="fundo-janela" hidden>
+    <div class="janela" role="dialog" aria-modal="true" aria-labelledby="janela-titulo">
+      <h2 id="janela-titulo">Leave 1VS1?</h2>
+      <p id="janela-texto"></p>
+      <div class="janela-botoes">
+        <button id="janela-sair" class="opcao opcao-sair" type="button">LEAVE</button>
+        <button id="janela-ficar" class="opcao opcao-cancelar" type="button">STAY</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="admin/supabase-config.js"></script>
+  <script src="supabase-aluno.js"></script>
+  <script src="avatar-itens.js"></script>
+  <script src="avatar-desenho.js"></script>
+  <script src="multiplayer-comum.js"></script>
+  <script src="duelo-jogos.js"></script>
+  <script src="duelo.js"></script>
+</body>
+</html>

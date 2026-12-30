@@ -1,0 +1,49 @@
+/* Presentes de recompensa (tela do nível, niveis.html). Usa a mesma janela de estilo.css (.fundo-janela, .janela). */
+.fundo-janela:has(.janela-presente) { animation: presente-fundo .4s ease-out both; }
+.janela-presente { max-width: 480px; max-height: calc(100vh - 24px); overflow: hidden auto; animation: presente-janela .75s ease-out both; }
+.janela-presente h2 { font-size: 2.5rem; font-weight: 800; line-height: 1.05; }
+.janela-presente h2 small { display: block; font-size: 1.6rem; }
+.janela-presente p { margin: 6px 0 14px; font-size: 1.3rem; font-weight: 800; color: #6a3d35; }
+.presente-categoria { display: inline-block; margin-left: 6px; padding: 0 12px; color: #fff; background: #7c3aed; border-radius: 99px; font-size: 1.05rem; }
+.presente {
+  display: block; width: min(230px, 44vh); margin: 4px auto; padding: 10px;
+  background: none; border: 0; border-radius: 28px; cursor: pointer; touch-action: manipulation;
+}
+.presente:focus-visible { outline: 5px solid #ffc83d; }
+.presente:disabled { cursor: default; }
+.presente svg { display: block; width: 100%; height: auto; overflow: visible; }
+.presente .caixa { transform-origin: 50% 100%; transform-box: fill-box; animation: presente-pular 2.4s ease-in-out infinite; }
+.presente .brilho { animation: presente-brilho 1.8s ease-in-out infinite; }
+.presente g:nth-of-type(even) .brilho { animation-delay: -.9s; }
+.presente.aberto .brilho { display: none; }
+.presente .tampa { transform-origin: 50% 100%; transform-box: fill-box; }
+.presente.abrindo .caixa { animation: presente-tremer .18s linear infinite; }
+.presente.aberto .caixa { animation: none; }
+.presente.aberto .tampa { animation: presente-tampa .6s ease-out forwards; }
+.presente-item { width: min(230px, 44vh); height: auto; margin: 4px auto; display: block; animation: presente-item .6s cubic-bezier(.3, 1.6, .5, 1) both; }
+.confete { position: absolute; left: 50%; top: 45%; width: 12px; height: 16px; border-radius: 3px; pointer-events: none; animation: presente-confete 1.3s ease-out forwards; }
+.confete.estrela { width: 24px; height: 24px; clip-path: polygon(50% 0, 63% 36%, 100% 38%, 71% 60%, 81% 97%, 50% 76%, 19% 97%, 29% 60%, 0 38%, 37% 36%); }
+.janela-presente [hidden] { display: none; }
+@keyframes presente-pular {
+  0%, 100% { transform: none; }
+  25% { transform: translateY(-9px) rotate(1.5deg); }
+  50% { transform: none; }
+  60% { transform: scale(1.06, .92); }
+  74% { transform: translateY(-15px) rotate(-5deg); }
+  88% { transform: rotate(4deg); }
+}
+@keyframes presente-fundo { from { opacity: 0; } }
+@keyframes presente-janela {
+  0% { transform: scale(.2); opacity: 0; }
+  55% { transform: scale(1.08); opacity: 1; }
+  75% { transform: scale(.96); }
+  90% { transform: scale(1.02); }
+  100% { transform: none; }
+}
+@keyframes presente-brilho { 0%, 100% { transform: scale(.3); opacity: .2; } 50% { transform: none; opacity: 1; } }
+@keyframes presente-tremer { 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+@keyframes presente-tampa { to { transform: translate(40px, -80px) rotate(35deg); opacity: 0; } }
+@keyframes presente-item { from { transform: scale(.2); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes presente-confete { to { transform: translate(var(--x), var(--y)) rotate(var(--g)); opacity: 0; } }
+@media (max-height: 480px) { .janela-presente { padding: 10px 18px; } .janela-presente h2 { font-size: 1.7rem; } .janela-presente h2 small { font-size: 1.15rem; } .janela-presente p { margin: 2px 0 6px; font-size: 1rem; } .janela-presente .janela-botoes { flex-direction: row; justify-content: center; } }
+@media (prefers-reduced-motion: reduce) { .fundo-janela:has(.janela-presente), .janela-presente, .presente *, .presente-item { animation: none !important; } .presente.aberto .tampa { opacity: 0; } .confete { display: none; } }

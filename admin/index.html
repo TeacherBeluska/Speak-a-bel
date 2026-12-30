@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>SPEAK-A-BEL! - Administração</title>
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body class="tela-login-admin">
+  <main class="cartao">
+    <h1>SPEAK-A-BEL!</h1>
+    <p class="subtitulo">Área administrativa</p>
+    <form id="form-login" novalidate>
+      <label for="login">Login</label>
+      <input id="login" type="text" autocomplete="username" autocapitalize="none" spellcheck="false">
+      <label for="senha">Senha</label>
+      <input id="senha" type="password" autocomplete="current-password">
+      <p id="erro" class="erro" role="alert"></p>
+      <button id="entrar" type="submit">Entrar</button>
+    </form>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="admin-comum.js"></script>
+  <script>
+    var erro = document.getElementById('erro');
+    var botao = document.getElementById('entrar');
+
+    // Já logada como administradora: vai direto ao dashboard.
+    sb.auth.getSession().then(async function (r) {
+      if (!r.data.session) return;
+      var p = await sb.from('perfis').select('papel, ativo').eq('id', r.data.session.user.id).maybeSingle();
+      if (p.data && p.data.papel === 'admin' && p.data.ativo) location.replace('dashboard.html');
+    });
+
+    document.getElementById('form-login').addEventListener('submit', async function (evento) {
+      evento.preventDefault();
+      var login = document.getElementById('login').value;
+      var senha = document.getElementById('senha').value;
+      erro.textContent = '';
+      if (!login.trim() || !senha) { erro.textContent = 'Preencha o login e a senha.'; return; }
+
+      botao.disabled = true;
+      var r = await sb.auth.signInWithPassword({ email: emailDoLogin(login), password: senha });
+      if (r.error) {
+        erro.textContent = 'Login ou senha incorretos.';
+        botao.disabled = false;
+        return;
+      }
+      // A senha está certa, mas a conta precisa ter papel de administradora no banco.
+      var p = await sb.from('perfis').select('papel, ativo').eq('id', r.data.user.id).maybeSingle();
+      if (!p.data || p.data.papel !== 'admin' || !p.data.ativo) {
+        await sb.auth.signOut();
+        erro.textContent = 'Esta conta não tem acesso à área administrativa.';
+        botao.disabled = false;
+        return;
+      }
+      await sb.from('perfis').update({ ultimo_acesso: new Date().toISOString() }).eq('id', r.data.user.id);
+      location.replace('dashboard.html');
+    });
+  </script>
+</body>
+</html>

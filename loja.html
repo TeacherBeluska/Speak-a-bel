@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SPEAK-A-BEL! - Avatar Shop</title>
+  <script src="tela-cheia.js"></script>
+  <script>
+    // Sem login, volta para a tela de entrada.
+    if (!sessionStorage.getItem('login')) { window.location.replace('index.html'); }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="estilo.css">
+  <link rel="stylesheet" href="loja.css">
+</head>
+<body class="tela-loja">
+  <!-- Livro sem divisória (livro_semdivisoria); sobre o papel, a ilustração loja_avatar e a vitrine. -->
+  <div class="mesa">
+  <main class="livro livro-loja">
+    <section class="papel-loja" aria-label="Avatar shop">
+      <header class="topo-loja">
+        <h1>AVATAR SHOP</h1>
+        <div class="saldo" aria-live="polite">
+          <svg class="moeda" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="18" fill="#ffd23f" stroke="#7a5534" stroke-width="2.5"/><circle cx="24" cy="24" r="12" fill="none" stroke="#e0a100" stroke-width="3"/><path d="M19 17a8 8 0 0 1 6-2" stroke="#fff3b0" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+          <b id="saldo">–</b> <small>COINS</small>
+        </div>
+      </header>
+
+      <div class="vitrine">
+        <section class="palco" aria-label="Avatar">
+          <div class="tapete"></div>
+          <div id="avatar" class="avatar"></div>
+        </section>
+
+        <nav id="categorias" class="categorias" role="tablist" aria-label="Categories"></nav>
+
+        <section class="painel" aria-label="Items">
+          <div id="paleta" class="paleta" hidden></div>
+          <div id="itens" class="itens"></div>
+          <p id="em-breve" class="em-breve" hidden>Coming soon!<br><small>New items will arrive here.</small></p>
+          <p id="erro" class="em-breve" hidden>Could not load the shop. Check the internet and try again.</p>
+        </section>
+      </div>
+    </section>
+
+    <!-- Setas da própria ilustração: esquerda = menu principal; direita = configurações (como na EXPLORE). -->
+    <a class="aba aba-esquerda" href="menu.html" data-virar="esq" aria-label="Back to the main menu"><span class="seta-texto" aria-hidden="true">&larr;</span></a>
+    <a class="aba aba-direita" href="configuracoes.html" aria-label="Settings"><span class="seta-texto" aria-hidden="true">&rarr;</span></a>
+
+    <div class="folha" aria-hidden="true"><div class="face frente"></div><div class="face verso"></div><div class="sombra"></div></div>
+  </main>
+  </div>
+
+  <p id="aviso" class="aviso" role="status" aria-live="polite"></p>
+
+  <!-- Confirmação da compra -->
+  <div id="janela-compra" class="fundo-janela" hidden>
+    <div class="janela" role="dialog" aria-modal="true" aria-labelledby="compra-titulo">
+      <h2 id="compra-titulo">Do you want to buy this item?</h2>
+      <canvas id="compra-imagem" class="compra-imagem" width="160" height="160" aria-hidden="true"></canvas>
+      <dl class="compra-dados">
+        <dt>ITEM:</dt><dd id="compra-nome"></dd>
+        <dt>PRICE:</dt><dd><span id="compra-preco"></span> COINS</dd>
+        <dt>YOUR BALANCE:</dt><dd><span id="compra-saldo"></span> COINS</dd>
+        <dt>BALANCE AFTER PURCHASE:</dt><dd><span id="compra-depois"></span> COINS</dd>
+      </dl>
+      <div class="janela-botoes">
+        <button id="compra-sim" class="opcao opcao-comprar" type="button">BUY NOW</button>
+        <button id="compra-nao" class="opcao opcao-cancelar" type="button">CANCEL</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Saldo insuficiente -->
+  <div id="janela-sem-saldo" class="fundo-janela" hidden>
+    <div class="janela" role="dialog" aria-modal="true" aria-labelledby="sem-saldo-titulo">
+      <h2 id="sem-saldo-titulo">Oops!</h2>
+      <p>You don't have enough coins to buy this item. Keep playing games to earn more coins!</p>
+      <div class="janela-botoes">
+        <button id="sem-saldo-ok" class="opcao opcao-sair" type="button">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="admin/supabase-config.js"></script>
+  <script src="supabase-aluno.js"></script>
+  <script src="avatar-itens.js"></script>
+  <script src="avatar-desenho.js"></script>
+  <script src="avatar-armazenamento.js"></script>
+  <script src="loja.js"></script>
+</body>
+</html>

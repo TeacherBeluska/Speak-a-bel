@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>SPEAK-A-BEL! - Level</title>
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body class="painel" hidden>
+  <nav id="menu-lateral" class="menu-lateral"></nav>
+  <main class="conteudo">
+    <a class="voltar" id="voltar" href="conteudo.html">&larr; Content Management</a>
+    <div class="cabecalho barra-nivel">
+      <div><h1 id="titulo"></h1><span id="situacao" class="etiqueta"></span> <span id="aviso-sujo" class="aviso-sujo" hidden>Alterações não salvas</span></div>
+      <div class="botoes">
+        <button type="button" class="secundario" id="cancelar">CANCEL</button>
+        <button type="button" class="secundario" id="salvar">SAVE DRAFT</button>
+        <button type="button" id="publicar">PUBLISH CHANGES</button>
+      </div>
+    </div>
+    <p class="erro" id="erro-geral"></p>
+    <div class="abas" role="tablist" id="abas">
+      <button type="button" class="aba" data-aba="info">LEVEL INFORMATION</button>
+      <button type="button" class="aba" data-aba="palavras">VOCABULARY</button>
+      <button type="button" class="aba" data-aba="frases">SENTENCES</button>
+      <button type="button" class="aba" data-aba="jogos">GAMES</button>
+      <button type="button" class="aba" data-aba="recompensas">REWARDS AND SCORING</button>
+      <button type="button" class="aba" data-aba="midias">MEDIA LIBRARY</button>
+    </div>
+    <section id="painel-aba"></section>
+  </main>
+  <dialog id="dlg-imagem"></dialog>
+  <dialog id="dlg-lote"></dialog>
+  <datalist id="categorias"></datalist>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="admin-comum.js"></script>
+  <script src="conteudo-comum.js"></script>
+  <script>
+    // Página de um nível. O rascunho (D) fica na memória enquanto se navega entre as abas;
+    // SAVE DRAFT grava no banco (admin_salvar_nivel), PUBLISH CHANGES grava uma versão nova para os alunos
+    // (admin_publicar_nivel) e CANCEL descarta o que não foi salvo.
+    var NIVEL_ID = Number(new URLSearchParams(location.search).get('id'));
+    var nivel = null, D = null, versoes = [], pendencias = [], jogos = [], midias = [];
+    var sujo = false, aba = 'info';
+    var painel = document.getElementById('painel-aba');
+
+    function midiaPorId(id) { return midias.find(function (m) { return m.id === id; }); }
+    function miniatura(id) {
+      var m = id && midiaPorId(id);
+      return m ? '<img loading="lazy" src="' + esc(urlMidia(m)) + '" alt="' + esc(m.nome) + '">' : '<span>Escolher<br>imagem</span>';
+    }
+    function marcarSujo() { sujo = true; document.getElementById('aviso-sujo').hidden = false; }
+    function erroGeral(t) { document.getElementById('erro-geral').textContent = t || ''; }
+    var lista = function (v) { return String(v || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); };
+    // Mesma regra do banco: a resposta da lacuna precisa ser uma palavra da frase (pontuação final ignorada).
+    function palavrasDaFrase(s) { return String(s || '').split(/\s+/).map(function (t) { return t.replace(/[.,!?;:]+$/, ''); }); }
+
+    async function carregar() {
+      erroGeral('');
+      var rs = await Promise.all([
+        sb.from('niveis').select('id, serie, numero, titulo, descricao, aproveitamento_minimo, ativo, arquivado, rascunho_alterado_em').eq('id', NIVEL_ID).maybeSingle(),
+        sb.from('vocabulario').select('id, ingles, portugues, categoria, midia_id, ativo').eq('nivel_id', NIVEL_ID).order('ordem').order('id'),
+        sb.from('frases').select('id, ingles, portugues, midia_id, lacunas, falsas, tema, ativo').eq('nivel_id', NIVEL_ID).order('ordem').order('id'),
+        sb.from('conteudo_versoes').select('id, versao, publicado_em').eq('nivel_id', NIVEL_ID).order('versao', { ascending: false }),
+        sb.rpc('admin_pendencias_nivel', { p_nivel: NIVEL_ID }),
+        sb.from('jogos').select('id, nome').order('ordem'),
+        sb.rpc('admin_midias')
+      ]);
+      if (rs.some(function (r) { return r.error; }) || !rs[0].data) { painel.innerHTML = '<p class="erro">Não foi possível carregar o nível.</p>'; return; }
+      nivel = rs[0].data; versoes = rs[3].data; pendencias = rs[4].data || []; jogos = rs[5].data; midias = rs[6].data;
+      D = {
+        titulo: nivel.titulo, descricao: nivel.descricao, aproveitamento_minimo: Number(nivel.aproveitamento_minimo),
+        palavras: rs[1].data, frases: rs[2].data
+      };
+      sujo = false; document.getElementById('aviso-sujo').hidden = true;
+      cabecalho();
+      desenhar();
+    }
+
+    function cabecalho() {
+      document.title = 'SPEAK-A-BEL! - ' + nivel.serie + 'º YEAR - ' + numeroNivel(nivel.numero);
+      document.getElementById('voltar').href = 'conteudo.html?serie=' + nivel.serie;
+      document.getElementById('voltar').textContent = '← Content Management · ' + nivel.serie + 'º YEAR';
+      document.getElementById('titulo').textContent = numeroNivel(nivel.numero) + (D.titulo ? ' — ' + D.titulo : '');
+      var s = situacaoNivel({ arquivado: nivel.arquivado, ativo: nivel.ativo, versao: versoes[0] && versoes[0].versao, pendente: !!nivel.rascunho_alterado_em });
+      var el = document.getElementById('situacao');
+      el.className = 'etiqueta ' + s.classe; el.textContent = s.texto;
+    }
+
+    function desenhar() {
+      document.querySelectorAll('#abas .aba').forEach(function (b) { b.classList.toggle('atual', b.dataset.aba === aba); });
+      painel.oninput = painel.onclick = painel.onchange = null;
+      ({ info: abaInfo, palavras: abaPalavras, frases: abaFrases, jogos: abaJogos, recompensas: abaRecompensas, midias: abaMidias })[aba]();
+    }
+
+    // ---------- LEVEL INFORMATION ----------
+    function abaInfo() {
+      painel.innerHTML = '<div class="grade-info"><div class="bloco formulario">' +
+        '<label>Nome do nível<input data-campo="titulo" maxlength="80" value="' + esc(D.titulo) + '"><small>Só aparece no painel; para os alunos o nível continua "LEVEL ' + nivel.numero + '".</small></label>' +
+        '<label>Descrição<textarea data-campo="descricao" maxlength="500" rows="3">' + esc(D.descricao) + '</textarea></label>' +
+        '<label>Aproveitamento mínimo para concluir o nível (%)<input data-campo="aproveitamento_minimo" type="number" min="0" max="100" step="1" value="' + D.aproveitamento_minimo + '">' +
+        '<small>Exigido em cada um dos 3 jogos sorteados. Vale para os alunos ao salvar (não depende de publicar).</small></label></div>' +
+        '<div class="bloco"><h2>Situação</h2><p>' + esc(document.getElementById('situacao').textContent) + '</p>' +
+        '<div class="acoes">' +
+          '<button type="button" data-acao="ativo">' + (nivel.ativo ? 'Desativar nível' : 'Reativar nível') + '</button>' +
+          '<button type="button" data-acao="arquivar">' + (nivel.arquivado ? 'Desarquivar' : 'Arquivar') + '</button>' +
+          '<button type="button" data-acao="excluir">Excluir nível</button></div>' +
+        '<p class="nota">Desativar: os alunos veem "Coming soon!" até reativar. Arquivar: o nível sai da lista dos alunos e do painel; partidas e histórico ficam guardados. ' +
+        'Excluir só é possível se nenhum aluno usou o nível.</p>' +
+        '<h2>Pendências para publicar</h2>' + (pendencias.length ? '<ul class="pendencias">' + pendencias.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' : '<p class="ok-texto">Nenhuma pendência no rascunho salvo.</p>') +
+        '<h2>Versões publicadas</h2>' + (versoes.length ? '<ul class="versoes">' + versoes.map(function (v) { return '<li>Versão ' + v.versao + ' · ' + formatarData(v.publicado_em) + '</li>'; }).join('') + '</ul>' : '<p class="vazio">Nunca publicado.</p>') +
+        '</div></div>';
+      painel.oninput = function (e) {
+        var c = e.target.dataset.campo; if (!c) return;
+        D[c] = c === 'aproveitamento_minimo' ? Number(e.target.value) : e.target.value;
+        marcarSujo();
+        if (c === 'titulo') document.getElementById('titulo').textContent = numeroNivel(nivel.numero) + (D.titulo ? ' — ' + D.titulo : '');
+      };
+      painel.onclick = async function (e) {
+        var b = e.target.closest('[data-acao]'); if (!b) return;
+        if (sujo && !confirm('Há alterações não salvas. Elas serão descartadas. Continuar?')) return;
+        var r;
+        if (b.dataset.acao === 'ativo') {
+          if (!confirm(nivel.ativo ? 'Desativar este nível agora? Os alunos passam a ver "Coming soon!".' : 'Reativar este nível agora?')) return;
+          r = await sb.from('niveis').update({ ativo: !nivel.ativo }).eq('id', NIVEL_ID);
+        } else if (b.dataset.acao === 'arquivar') {
+          if (!confirm(nivel.arquivado ? 'Desarquivar este nível?' : 'Arquivar este nível? Ele sai da lista dos alunos; partidas e histórico ficam guardados.')) return;
+          r = await sb.from('niveis').update({ arquivado: !nivel.arquivado }).eq('id', NIVEL_ID);
+        } else {
+          if (!confirm('Excluir definitivamente o ' + numeroNivel(nivel.numero) + ' com todas as palavras, frases e versões? Esta ação não pode ser desfeita.')) return;
+          r = await sb.rpc('admin_excluir_nivel', { p_nivel: NIVEL_ID });
+          if (!r.error) { sujo = false; location.href = 'conteudo.html?serie=' + nivel.serie; return; }
+        }
+        if (r.error) { alert(r.error.message || 'Não foi possível concluir a operação.'); return; }
+        carregar();
+      };
+    }
+
+    // ---------- VOCABULARY ----------
+    function abaPalavras() {
+      var cats = {};
+      D.palavras.forEach(function (p) { if (p.categoria) cats[p.categoria] = 1; });
+      document.getElementById('categorias').innerHTML = Object.keys(cats).map(function (c) { return '<option value="' + esc(c) + '">'; }).join('');
+      painel.innerHTML = '<div class="linha-ferramentas"><button type="button" class="principal" data-acao="nova">ADD NEW WORD</button>' +
+        '<button type="button" data-acao="lote">Adicionar várias palavras</button>' +
+        '<span class="nota">' + D.palavras.length + ' palavra(s). A categoria agrupa as opções erradas do Quiz (ex.: color, number).</span></div>' +
+        '<div class="tabela-rolagem"><table class="tabela edicao"><thead><tr><th>Imagem</th><th>English</th><th>Portuguese</th><th>Categoria</th><th>Ativa</th><th></th></tr></thead><tbody>' +
+        D.palavras.map(function (p, i) {
+          return '<tr data-i="' + i + '" class="' + (p.ativo ? '' : 'inativo') + '">' +
+            '<td><button type="button" class="miniatura-botao" data-acao="imagem">' + miniatura(p.midia_id) + '</button></td>' +
+            '<td><input data-campo="ingles" maxlength="60" value="' + esc(p.ingles) + '"></td>' +
+            '<td><input data-campo="portugues" maxlength="60" value="' + esc(p.portugues) + '"></td>' +
+            '<td><input data-campo="categoria" maxlength="40" list="categorias" value="' + esc(p.categoria) + '"></td>' +
+            '<td><input type="checkbox" data-campo="ativo"' + (p.ativo ? ' checked' : '') + ' aria-label="Ativa"></td>' +
+            '<td class="acoes"><button type="button" data-acao="subir" title="Subir">↑</button><button type="button" data-acao="descer" title="Descer">↓</button>' +
+            '<button type="button" data-acao="excluir">Excluir</button></td></tr>';
+        }).join('') + '</tbody></table></div>';
+      ligarLista(D.palavras, function () { return { ingles: '', portugues: '', categoria: '', midia_id: null, ativo: true }; }, abrirLotePalavras);
+    }
+
+    // Eventos comuns às listas de palavras e de frases.
+    function ligarLista(itens, novo, lote) {
+      painel.oninput = function (e) {
+        var linha = e.target.closest('[data-i]'), c = e.target.dataset.campo;
+        if (!linha || !c) return;
+        var it = itens[Number(linha.dataset.i)], l = e.target.dataset.l;
+        if (l != null) it.lacunas[Number(l)][c] = c === 'alternativas' ? lista(e.target.value) : e.target.value.trim();
+        else if (c === 'ativo') { it.ativo = e.target.checked; linha.classList.toggle('inativo', !it.ativo); }
+        else if (c === 'falsas') it.falsas = e.target.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+        else it[c] = e.target.value;
+        if (it.lacunas && (it.lacunas.length || c === 'ingles')) conferirFrase(linha, it);
+        marcarSujo();
+      };
+      painel.onclick = async function (e) {
+        var b = e.target.closest('[data-acao]'); if (!b) return;
+        var a = b.dataset.acao, linha = b.closest('[data-i]'), i = linha ? Number(linha.dataset.i) : -1;
+        if (a === 'nova') { itens.push(novo()); marcarSujo(); desenhar(); var ult = painel.querySelectorAll('[data-i]'); ult[ult.length - 1].querySelector('input[data-campo="ingles"]').focus(); return; }
+        if (a === 'lote') { lote(); return; }
+        if (a === 'imagem') {
+          var m = await escolherImagem(midias);
+          if (m === undefined) return;
+          itens[i].midia_id = m ? m.id : null; marcarSujo(); desenhar(); return;
+        }
+        if (a === 'subir' && i > 0) { itens.splice(i - 1, 0, itens.splice(i, 1)[0]); }
+        else if (a === 'descer' && i < itens.length - 1) { itens.splice(i + 1, 0, itens.splice(i, 1)[0]); }
+        else if (a === 'excluir') { if (!confirm('Excluir "' + (itens[i].ingles || 'item sem texto') + '"? A exclusão vale ao salvar o rascunho.')) return; itens.splice(i, 1); }
+        else if (a === 'add-lacuna') { itens[i].lacunas.push({ palavra: '', alternativas: [] }); }
+        else if (a === 'rem-lacuna') { itens[i].lacunas.splice(Number(b.dataset.l), 1); }
+        else if (a === 'automatico') { if (!confirm('Trocar as respostas personalizadas desta frase pelas automáticas?')) return; itens[i].lacunas = []; itens[i].falsas = []; }
+        else if (a === 'todas-automatico') {
+          if (!confirm('Usar respostas automáticas em todas as frases deste nível? As respostas e frases falsas personalizadas serão apagadas ao salvar.')) return;
+          itens.forEach(function (f) { f.lacunas = []; f.falsas = []; });
+        }
+        else if (a === 'personalizar') {
+          var p = previas.get(itens[i]) || { lacunas: [], falsas: [] };
+          itens[i].lacunas = p.lacunas.length ? JSON.parse(JSON.stringify(p.lacunas)) : [{ palavra: '', alternativas: [] }];
+          itens[i].falsas = p.falsas.slice();
+        }
+        else return;
+        marcarSujo(); desenhar();
+      };
+    }
+
+    // Várias palavras de uma vez: uma por linha, "inglês ; português ; categoria" (também aceita colar colunas de planilha).
+    function abrirLotePalavras() {
+      var dlg = document.getElementById('dlg-lote');
+      dlg.innerHTML = '<form class="formulario"><h2>Adicionar várias palavras</h2>' +
+        '<label>Uma palavra por linha: English ; Portuguese ; categoria (opcional)<textarea rows="10" name="texto" placeholder="apple ; maçã ; fruit&#10;banana ; banana ; fruit"></textarea>' +
+        '<small>Também é possível colar duas ou três colunas de uma planilha. As imagens são escolhidas depois, na tabela.</small></label>' +
+        '<p class="erro" data-erro></p><div class="botoes"><button type="button" class="secundario" data-cancelar>Cancelar</button><button type="submit">Adicionar</button></div></form>';
+      var form = dlg.querySelector('form');
+      dlg.querySelector('[data-cancelar]').onclick = function () { dlg.close(); };
+      form.onsubmit = function (e) {
+        e.preventDefault();
+        var novas = form.texto.value.split('\n').map(function (l) { return l.split(/\t|;/).map(function (x) { return x.trim(); }); })
+          .filter(function (c) { return c[0]; });
+        var ruins = novas.filter(function (c) { return !c[1]; });
+        if (ruins.length) { form.querySelector('[data-erro]').textContent = 'Falta a tradução em: ' + ruins.map(function (c) { return c[0]; }).join(', '); return; }
+        novas.forEach(function (c) { D.palavras.push({ ingles: c[0], portugues: c[1], categoria: c[2] || '', midia_id: null, ativo: true }); });
+        dlg.close(); if (novas.length) { marcarSujo(); desenhar(); }
+      };
+      dlg.showModal();
+    }
+
+    // ---------- SENTENCES ----------
+    // Por padrão basta escrever a frase: ao publicar, o sistema esconde as palavras do vocabulário (e a/an), usa outras
+    // palavras do vocabulário como alternativas erradas e cria as frases falsas (função private.frase_automatica).
+    // "Personalizar" copia essa sugestão para edição manual; "Usar respostas automáticas" volta ao padrão.
+    var previas = new Map(), esperaPrevia = null;
+    function abaFrases() {
+      var manuais = D.frases.filter(function (f) { return f.lacunas.length; }).length;
+      painel.innerHTML = '<div class="linha-ferramentas"><button type="button" class="principal" data-acao="nova">ADD NEW SENTENCE</button>' +
+        (manuais ? '<button type="button" data-acao="todas-automatico">Usar respostas automáticas em todas (' + manuais + ' personalizada(s))</button>' : '') +
+        '<span class="nota">' + D.frases.length + ' frase(s).</span></div>' +
+        '<p class="nota">Escreva a frase em inglês. O sistema esconde as palavras da frase que estão no VOCABULARY deste nível (também no plural) e o a/an, ' +
+        'usa outras palavras do vocabulário da mesma categoria como respostas erradas e cria as frases falsas do True or False. ' +
+        'A prévia usa o vocabulário salvo: depois de mudar o VOCABULARY, clique em SAVE DRAFT.</p>' +
+        D.frases.map(function (f, i) {
+          var manual = f.lacunas.length > 0;
+          return '<div class="frase-card' + (f.ativo ? '' : ' inativo') + '" data-i="' + i + '">' +
+            '<button type="button" class="miniatura-botao" data-acao="imagem">' + miniatura(f.midia_id) + '</button>' +
+            '<div class="frase-campos">' +
+              '<div class="campos-linha"><label>English<input data-campo="ingles" maxlength="200" value="' + esc(f.ingles) + '"></label>' +
+              '<label>Portuguese<input data-campo="portugues" maxlength="200" value="' + esc(f.portugues) + '"></label>' +
+              '<label class="estreito">Tema gramatical<input data-campo="tema" maxlength="60" value="' + esc(f.tema) + '"></label></div>' +
+              (manual
+                ? '<div class="lacunas"><b>Respostas personalizadas (resposta certa → respostas erradas, separadas por vírgula)</b>' +
+                  f.lacunas.map(function (l, j) {
+                    return '<div class="lacuna"><input data-l="' + j + '" data-campo="palavra" placeholder="resposta certa" value="' + esc(l.palavra) + '">' +
+                      '<input data-l="' + j + '" data-campo="alternativas" placeholder="ex.: blue, green, red" value="' + esc((l.alternativas || []).join(', ')) + '">' +
+                      '<button type="button" data-acao="rem-lacuna" data-l="' + j + '" title="Remover">×</button></div>';
+                  }).join('') + '<div><button type="button" class="link" data-acao="add-lacuna">+ resposta</button> ' +
+                  '<button type="button" class="link" data-acao="automatico">Usar respostas automáticas</button></div></div>' +
+                  '<label>Frases falsas para True or False (uma por linha, opcional)<textarea rows="2" data-campo="falsas">' + esc((f.falsas || []).join('\n')) + '</textarea></label>' +
+                  '<p class="erro" data-aviso></p>'
+                : '<div class="previa" data-previa></div>') +
+            '</div>' +
+            '<div class="acoes vertical"><label><input type="checkbox" data-campo="ativo"' + (f.ativo ? ' checked' : '') + '> Ativa</label>' +
+              '<button type="button" data-acao="subir">↑</button><button type="button" data-acao="descer">↓</button><button type="button" data-acao="excluir">Excluir</button></div>' +
+            '</div>';
+        }).join('');
+      painel.querySelectorAll('.frase-card').forEach(function (c) { var f = D.frases[Number(c.dataset.i)]; if (f.lacunas.length) conferirFrase(c, f); });
+      atualizarPrevias(Array.from(painel.querySelectorAll('[data-previa]')).map(function (el) { return el.closest('[data-i]'); }));
+      ligarLista(D.frases, function () { return { ingles: '', portugues: '', tema: '', midia_id: null, lacunas: [], falsas: [], ativo: true }; });
+    }
+
+    // Busca no banco as respostas automáticas das frases dos cartões indicados e mostra a prévia.
+    async function atualizarPrevias(cards) {
+      if (!cards.length) return;
+      var itens = cards.map(function (c) { return D.frases[Number(c.dataset.i)]; });
+      var r = await sb.rpc('admin_previa_frases', { p_nivel: NIVEL_ID, p_textos: itens.map(function (f) { return f.ingles; }) });
+      if (r.error || !r.data) return;
+      cards.forEach(function (c, k) {
+        var el = c.querySelector('[data-previa]'), p = r.data[k];
+        if (!el || D.frases[Number(c.dataset.i)] !== itens[k]) return;
+        previas.set(itens[k], p);
+        if (!itens[k].ingles.trim()) { el.innerHTML = '<span class="nota">Escreva a frase para ver as respostas.</span>'; return; }
+        el.innerHTML = p.lacunas.length
+          ? '<span>Respostas automáticas: ' + p.lacunas.map(function (l) {
+              return '<b>' + esc(l.palavra) + '</b> <small>(erradas: ' + esc(l.alternativas.slice(0, 4).join(', ')) + (l.alternativas.length > 4 ? '…' : '') + ')</small>';
+            }).join(' · ') + '</span>' +
+            (p.falsas.length ? '<span>Frase falsa: ' + esc(p.falsas.join(' / ')) + '</span>' : '') +
+            '<button type="button" class="link" data-acao="personalizar">Personalizar</button>'
+          : '<span class="erro">Nenhuma palavra do vocabulário salvo aparece nesta frase. Inclua a palavra no VOCABULARY (e salve) ou personalize.</span>' +
+            '<button type="button" class="link" data-acao="personalizar">Personalizar</button>';
+      });
+    }
+
+    function conferirFrase(card, f) {
+      if (!f.lacunas.length) {
+        clearTimeout(esperaPrevia);
+        esperaPrevia = setTimeout(function () { if (document.body.contains(card)) atualizarPrevias([card]); }, 500);
+        return;
+      }
+      var aviso = card.querySelector('[data-aviso]'); if (!aviso) return;
+      var pal = palavrasDaFrase(f.ingles), erros = [];
+      f.lacunas.forEach(function (l) {
+        if (!l.palavra) erros.push('Resposta certa em branco.');
+        else if (pal.indexOf(l.palavra) < 0) erros.push('"' + l.palavra + '" não aparece escrita assim na frase.');
+        if (!(l.alternativas || []).length) erros.push('"' + (l.palavra || '?') + '" sem respostas erradas.');
+      });
+      aviso.textContent = f.ativo ? erros.join(' ') : '';
+    }
+
+    // ---------- GAMES (próxima etapa) e REWARDS AND SCORING ----------
+    function abaJogos() {
+      painel.innerHTML = '<div class="bloco"><h2>Jogos do nível</h2><p>Hoje os ' + jogos.length + ' jogos entram no sorteio da máquina de chiclete deste nível; cada aluno recebe 3 jogos diferentes. ' +
+        'Todos usam as palavras e frases deste nível.</p><ul class="lista-jogos">' + jogos.map(function (j) { return '<li>' + esc(j.nome) + '</li>'; }).join('') + '</ul>' +
+        '<p class="nota">Etapa 2 do Content Management: escolher quais jogos entram no sorteio deste nível e ajustar as configurações de cada jogo (nome, instruções, quantidade de questões, tempo, tentativas, palavras e frases usadas, questões exclusivas).</p></div>';
+    }
+    function abaRecompensas() {
+      painel.innerHTML = '<div class="bloco"><h2>Rewards and Scoring</h2><p>Pontos, moedas e itens de recompensa deste nível são configurados em uma página própria.</p>' +
+        '<p><a href="recompensas.html?serie=' + nivel.serie + '&nivel=' + nivel.id + '">Abrir Rewards and Scoring deste nível</a></p>' +
+        '<p class="nota">Aproveitamento mínimo para concluir o nível: <b>' + D.aproveitamento_minimo + '%</b> em cada um dos 3 jogos sorteados (editável em LEVEL INFORMATION). Não depende dos pontos.</p></div>';
+    }
+
+    // ---------- MEDIA LIBRARY (biblioteca comum a todos os níveis; as ações valem na hora) ----------
+    function abaMidias() {
+      painel.innerHTML = '<div class="linha-ferramentas"><label class="botao-arquivo principal">Upload<input type="file" accept="image/png,image/jpeg,image/webp" multiple data-envio hidden></label>' +
+        '<input type="search" placeholder="Buscar pelo nome" data-busca><label class="filtro"><input type="checkbox" data-deste> Só imagens deste nível</label>' +
+        '<span class="nota">PNG, JPG ou WEBP, até 5 MB. A biblioteca é compartilhada por todos os níveis: uma imagem pode ser usada em vários lugares.</span></div>' +
+        '<p class="erro" data-erro></p><div class="galeria biblioteca" data-galeria></div>';
+      var galeria = painel.querySelector('[data-galeria]'), busca = painel.querySelector('[data-busca]'), deste = painel.querySelector('[data-deste]');
+      function usadas() {
+        var u = {};
+        D.palavras.concat(D.frases).forEach(function (x) { if (x.midia_id) u[x.midia_id] = 1; });
+        return u;
+      }
+      function lista() {
+        var t = busca.value.trim().toLowerCase(), u = usadas();
+        var l = midias.filter(function (m) { return (!t || m.nome.toLowerCase().indexOf(t) >= 0) && (!deste.checked || u[m.id]); });
+        galeria.innerHTML = l.length ? l.map(function (m) {
+          var uso = m.usos_rascunho ? 'Usada em ' + m.usos_rascunho + ' item(ns)' : 'Sem uso nos rascunhos';
+          return '<div class="midia-card" data-id="' + m.id + '"><img loading="lazy" src="' + esc(urlMidia(m)) + '" alt="">' +
+            '<input data-nome value="' + esc(m.nome) + '" maxlength="120" aria-label="Nome da imagem">' +
+            '<small>' + uso + (m.em_versoes ? ' · em versões publicadas' : '') + '</small>' +
+            '<div class="acoes"><label class="botao-arquivo">Substituir<input type="file" accept="image/png,image/jpeg,image/webp" data-substituir hidden></label>' +
+            '<button type="button" data-excluir>Excluir</button></div></div>';
+        }).join('') : '<p class="vazio">Nenhuma imagem.</p>';
+      }
+      var erro = function (t) { painel.querySelector('[data-erro]').textContent = t || ''; };
+      busca.oninput = lista; deste.onchange = lista;
+      painel.onchange = async function (e) {
+        erro('');
+        var card = e.target.closest('[data-id]'), m = card && midiaPorId(Number(card.dataset.id));
+        try {
+          if (e.target.matches('[data-envio]')) {
+            for (var arq of Array.from(e.target.files)) midias.unshift(await cadastrarImagem(arq));
+            lista();
+          } else if (e.target.matches('[data-nome]')) {
+            var nome = e.target.value.trim();
+            if (!nome) { e.target.value = m.nome; return; }
+            var r = await sb.from('midias').update({ nome: nome }).eq('id', m.id);
+            if (r.error) throw new Error('Não foi possível renomear a imagem.');
+            m.nome = nome;
+          } else if (e.target.matches('[data-substituir]')) {
+            var arquivo = e.target.files[0]; if (!arquivo) return;
+            if (!confirm('Substituir "' + m.nome + '"? A troca vale para todas as palavras e frases que usam esta imagem, em todos os níveis, e chega aos alunos quando cada nível for publicado.')) return;
+            var a = await enviarArquivo(arquivo);
+            var r2 = await sb.rpc('admin_substituir_midia', { p_id: m.id, p_caminho: a.caminho, p_tipo: a.tipo, p_bytes: a.bytes });
+            if (r2.error) throw new Error('Não foi possível substituir a imagem.');
+            m.origem = 'storage'; m.caminho = a.caminho; lista();
+          }
+        } catch (err) { erro(err.message); }
+      };
+      painel.onclick = async function (e) {
+        if (!e.target.matches('[data-excluir]')) return;
+        erro('');
+        var m = midiaPorId(Number(e.target.closest('[data-id]').dataset.id));
+        if (!confirm('Excluir a imagem "' + m.nome + '" da biblioteca?')) return;
+        var r = await sb.rpc('admin_excluir_midia', { p_id: m.id });
+        if (r.error) { erro(r.error.message); return; }
+        if (r.data) await sb.storage.from('conteudo').remove([r.data]);
+        midias = midias.filter(function (x) { return x.id !== m.id; }); lista();
+      };
+      lista();
+    }
+
+    // ---------- SAVE DRAFT, PUBLISH CHANGES, CANCEL ----------
+    function validar() {
+      var e = [];
+      D.palavras.forEach(function (p, i) { if (!p.ingles.trim() || !p.portugues.trim()) e.push('Palavra ' + (i + 1) + ': preencha English e Portuguese.'); });
+      D.frases.forEach(function (f, i) { if (!f.ingles.trim()) e.push('Frase ' + (i + 1) + ': preencha a frase em inglês.'); });
+      var m = D.aproveitamento_minimo;
+      if (!(m >= 0 && m <= 100)) e.push('O aproveitamento mínimo precisa estar entre 0 e 100.');
+      return e;
+    }
+    async function salvar() {
+      var e = validar();
+      if (e.length) { erroGeral(e.slice(0, 5).join(' ') + (e.length > 5 ? ' (e mais ' + (e.length - 5) + ')' : '')); return false; }
+      var dados = {
+        titulo: D.titulo, descricao: D.descricao, aproveitamento_minimo: D.aproveitamento_minimo,
+        palavras: D.palavras.map(function (p) { return { id: p.id, ingles: p.ingles, portugues: p.portugues, categoria: p.categoria, midia_id: p.midia_id, ativo: p.ativo }; }),
+        frases: D.frases.map(function (f) { return { id: f.id, ingles: f.ingles, portugues: f.portugues, tema: f.tema, midia_id: f.midia_id, ativo: f.ativo,
+          lacunas: f.lacunas.filter(function (l) { return l.palavra || (l.alternativas || []).length; }), falsas: f.falsas || [] }; })
+      };
+      var r = await sb.rpc('admin_salvar_nivel', { p_nivel: NIVEL_ID, p_dados: dados });
+      if (r.error) { erroGeral('Não foi possível salvar o rascunho. ' + (r.error.message || '')); return false; }
+      await carregar();
+      return true;
+    }
+    async function ocupado(fn) {
+      var bs = document.querySelectorAll('.barra-nivel button');
+      bs.forEach(function (b) { b.disabled = true; });
+      try { await fn(); } finally { bs.forEach(function (b) { b.disabled = false; }); }
+    }
+    document.getElementById('salvar').onclick = function () { ocupado(salvar); };
+    document.getElementById('cancelar').onclick = function () {
+      if (!sujo) return;
+      if (confirm('Descartar as alterações não salvas e voltar ao último rascunho salvo?')) carregar();
+    };
+    document.getElementById('publicar').onclick = function () {
+      ocupado(async function () {
+        if (sujo && !(await salvar())) return;
+        if (pendencias.length) { aba = 'info'; desenhar(); erroGeral('Resolva as pendências antes de publicar (veja LEVEL INFORMATION).'); return; }
+        var prox = versoes.length ? versoes[0].versao + 1 : 1;
+        if (!confirm('Publicar a versão ' + prox + ' do ' + numeroNivel(nivel.numero) + '? Os alunos passam a jogar com este conteúdo na próxima vez que abrirem o nível. ' +
+          'As partidas já jogadas continuam registradas com a versão que usaram.')) return;
+        var r = await sb.rpc('admin_publicar_nivel', { p_nivel: NIVEL_ID });
+        if (r.error) { erroGeral(r.error.message || 'Não foi possível publicar.'); return; }
+        await carregar();
+        erroGeral('');
+        alert('Versão ' + r.data + ' publicada.');
+      });
+    };
+    document.getElementById('abas').onclick = function (e) {
+      var b = e.target.closest('[data-aba]'); if (!b) return;
+      aba = b.dataset.aba; erroGeral(''); desenhar();
+    };
+    window.addEventListener('beforeunload', function (e) { if (sujo) { e.preventDefault(); e.returnValue = ''; } });
+
+    (async function () {
+      var perfil = await exigirAdmin();
+      if (!perfil) return;
+      montarMenu('content', perfil);
+      document.body.hidden = false;
+      if (!NIVEL_ID) { location.replace('conteudo.html'); return; }
+      carregar();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>SPEAK-A-BEL! - Dashboard</title>
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body class="painel" hidden>
+  <nav id="menu-lateral" class="menu-lateral"></nav>
+  <main class="conteudo">
+    <h1>Dashboard</h1>
+    <section class="cards" id="cards"></section>
+    <p class="nota">Os indicadores mostram apenas partidas reais registradas no banco. Gráficos, ranking e resumos semanais entram nas próximas etapas.</p>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="admin-comum.js"></script>
+  <script>
+    (async function () {
+      var perfil = await exigirAdmin();
+      if (!perfil) return;
+      montarMenu('dashboard', perfil);
+      document.body.hidden = false;
+
+      var r = await sb.rpc('painel_resumo');
+      var cards = document.getElementById('cards');
+      if (r.error) { cards.innerHTML = '<p class="erro">Não foi possível carregar os indicadores.</p>'; return; }
+      var d = r.data;
+      var itens = [
+        ['Alunos cadastrados', d.total_alunos],
+        ['Turmas', d.total_turmas],
+        ['Alunos que já jogaram', d.alunos_que_jogaram],
+        ['Jogos realizados', d.partidas_concluidas],
+        ['Pontos conquistados', d.pontos_totais],
+        ['Média de aproveitamento', d.media_aproveitamento == null ? '—' : d.media_aproveitamento + '%']
+      ];
+      cards.innerHTML = itens.map(function (i) {
+        return '<div class="card"><span class="valor">' + i[1] + '</span><span class="rotulo">' + i[0] + '</span></div>';
+      }).join('');
+    })();
+  </script>
+</body>
+</html>

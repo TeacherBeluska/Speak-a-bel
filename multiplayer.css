@@ -1,0 +1,87 @@
+/* MULTIPLAYER (multiplayer.html), MISSIONS (missoes.html) e 1VS1 (duelo.html).
+   Livro: livro_menu ou livro_semdivisoria. Peças do modelo livro_multiplayer (Canva, BACKGROUNDS), sem redesenho.
+   .area cobre o livro inteiro (1600 x 989); as medidas usam cqw (% da largura do livro: 1cqw = 16 px da ilustração). */
+.tela-multi { font-family: "Baloo 2", "Trebuchet MS", Arial, sans-serif; color: #2b2118; }
+.area { position: absolute; inset: 0; container-type: inline-size; }
+.livro.virando .area { opacity: 0; transition: opacity .15s; }
+.tela-multi .aba-esquerda { left: 4.8%; top: 67.9%; }
+.tela-multi .aba-direita { left: 95.4%; top: 67.9%; }
+.tela-multi .aba-x { left: 94.3%; top: 15%; }
+.tela-multi [hidden] { display: none !important; }
+.mao { font-family: "Patrick Hand SC", "Baloo 2", "Trebuchet MS", sans-serif; text-transform: uppercase; font-weight: 400; letter-spacing: .02em; line-height: 1; -webkit-text-stroke: .035em currentColor; }
+
+/* ---------- Página principal ---------- */
+.arte { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lugar { position: absolute; left: 0; top: 0; width: 100%; height: 0; }
+.lugar canvas { position: absolute; left: 16.25cqw; width: 10.3cqw; height: 12cqw; top: 0; }
+.lugar .medalha { position: absolute; left: 10.75cqw; top: .7cqw; width: 6.8cqw; }
+.lugar .numero { position: absolute; left: 10.75cqw; top: 7.6cqw; width: 6.6cqw; text-align: center; font-size: 3.4cqw; }
+.lugar .dados { position: absolute; left: 26.6cqw; top: .9cqw; width: 13.6cqw; height: 11cqw; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35cqw; text-align: center; }
+.lugar .dados > * { width: 100%; white-space: nowrap; font-size: 2.7cqw; }
+.lugar .dados small { font-size: 2.2cqw; }
+/* 1º lugar: troféu do modelo, com a mesma posição e inclinação */
+.lugar.trofeu canvas { left: 18.4cqw; }
+.lugar.trofeu .medalha { left: 9.7cqw; top: -1.1cqw; width: 12.5cqw; transform: rotate(-8deg); z-index: 1; }
+.lugar.trofeu .dados { left: 28cqw; top: 1.8cqw; }
+.lugar.eu .nome { color: #9c1147; }
+.paginar { position: absolute; left: 44.7cqw; transform: translate(-50%, -50%); width: max(4.4cqw, 40px); height: max(4.4cqw, 40px); padding: 0; border: 0; background: none; color: #7a5534; font-size: 2.8cqw; line-height: 1; cursor: pointer; border-radius: 50%; }
+.paginar:hover, .paginar:focus-visible { background: rgba(255, 243, 176, .7); box-shadow: 0 0 12px #fff3b0; outline: none; }
+.paginar:disabled { opacity: .25; cursor: default; background: none; box-shadow: none; }
+.faixa-lugares { position: absolute; left: 44.7cqw; top: 33.2cqw; transform: translate(-50%, -50%); font-size: 2cqw; color: #7a5534; white-space: nowrap; }
+.perfil canvas { position: absolute; left: 54.8cqw; top: 7.1cqw; width: 13.3cqw; height: 15.5cqw; filter: drop-shadow(.25cqw .25cqw .2cqw rgba(150, 110, 0, .5)); }
+.perfil .dados { position: absolute; left: 71.5cqw; top: 9cqw; width: 17.6cqw; height: 12cqw; display: flex; flex-direction: column; justify-content: center; gap: .8cqw; }
+.perfil .dados > * { white-space: nowrap; font-size: 2.9cqw; }
+.aviso-resgate { position: absolute; left: 86cqw; top: 39.6cqw; min-width: 3.6cqw; height: 3.6cqw; padding: 0 .8cqw; border-radius: 2cqw; background: #d6336c; color: #fff; font-size: 2.2cqw; font-weight: 800; line-height: 3.6cqw; text-align: center; pointer-events: none; }
+.erro-multi { position: absolute; left: 12cqw; top: 30cqw; width: 30cqw; margin: 0; padding: 1cqw; text-align: center; font-size: 1.7cqw; font-weight: 700; color: #8c2f1d; background: #fff8f3; border-radius: 1cqw; }
+
+/* ---------- MISSIONS ---------- */
+.folha-missoes { position: absolute; top: 8.2%; width: 37cqw; height: 77%; display: flex; flex-direction: column; gap: 1cqw; }
+.folha-missoes.um { left: 10.6cqw; }
+.folha-missoes.dois { left: 52.8cqw; }
+.titulo-missoes { flex: none; height: 4cqw; margin: 0; display: flex; align-items: center; justify-content: space-between; font-size: 3.4cqw; }
+.titulo-missoes small { margin-right: 2.5cqw; font-size: 2cqw; color: #7a5534; }
+.missao { flex: none; height: 13.4cqw; display: grid; grid-template-columns: 7.6cqw 1fr; gap: 1cqw; align-items: center; padding: .8cqw 1.1cqw; background: #c2dcff; border-radius: .6cqw 1.4cqw .8cqw 1.2cqw; }
+.missao.concluida { background: #ffeb8e; }
+.missao.resgatada { background: #d9e8c4; }
+.missao.breve { background: #d8d2c2; }
+.missao > img { width: 100%; max-height: 10.5cqw; object-fit: contain; }
+.missao h2 { margin: 0; font-size: 2.15cqw; white-space: nowrap; overflow: hidden; }
+.missao p { margin: .1cqw 0 .5cqw; font-size: 1.42cqw; line-height: 1.15; min-height: 3.2cqw; font-weight: 500; }
+.barra { position: relative; height: 1.9cqw; background: #fffaf0; border: .15cqw solid #2b2118; border-radius: 1cqw; overflow: hidden; }
+.barra i { position: absolute; inset: 0 auto 0 0; background: #6cc04a; }
+.barra b { position: absolute; inset: 0; text-align: center; font-size: 1.3cqw; line-height: 1.65cqw; }
+.pe-missao { display: flex; align-items: center; justify-content: space-between; gap: .6cqw; height: 3.4cqw; margin-top: .5cqw; font-size: 1.3cqw; font-weight: 800; }
+.premio { display: flex; align-items: center; gap: .4cqw; }
+.premio svg, .premio canvas { width: 3cqw; height: 3cqw; }
+.resgatar { padding: .3cqw 1.3cqw; font: 800 1.4cqw "Baloo 2", sans-serif; color: #fff; background: #c2255c; border: .2cqw solid #fff; border-radius: 1.2cqw; box-shadow: 0 .3cqw 0 #8c1a43; cursor: pointer; }
+.resgatar:hover, .resgatar:focus-visible { background: #a61e4d; outline: .25cqw solid #2b2118; }
+.vazio-multi { font-size: 1.8cqw; font-weight: 700; text-align: center; }
+
+/* ---------- 1VS1 ---------- */
+.livro-duelo { background-image: url("imagens/fundos/livro_semdivisoria.webp"); }
+.livro-duelo .folha .face { background-image: url("imagens/fundos/livro_semdivisoria.webp"); }
+.duelo { position: absolute; left: 10.5%; top: 9.5%; width: 80%; height: 75%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.4cqw; text-align: center; }
+.duelo h1 { margin: 0; font-size: 4.4cqw; }
+.duelo p { margin: 0; font-size: 1.9cqw; font-weight: 700; }
+.duelo.no-topo { justify-content: flex-start; }
+.duelo.no-topo h1 { display: flex; align-items: center; gap: 1.2cqw; }
+.duelo.no-topo h1 img { height: 6.4cqw; }
+.colegas { display: grid; grid-template-columns: repeat(4, 16cqw); gap: 1.2cqw 1.6cqw; }
+.colega { height: 14cqw; padding: .6cqw; font: inherit; color: inherit; background: #c2dcff; border: 0; border-radius: .6cqw 1.4cqw .8cqw 1.2cqw; cursor: pointer; }
+.colega canvas { display: block; height: 9.6cqw; margin: 0 auto; }
+.colega .mao { display: block; font-size: 2cqw; white-space: nowrap; overflow: hidden; }
+.colega:hover:not(:disabled), .colega:focus-visible { background: #99c5ff; outline: .25cqw solid #2b2118; }
+.colega:disabled { opacity: .5; cursor: default; }
+.linha { display: flex; align-items: center; justify-content: center; gap: 1.4cqw; }
+.botao-multi { padding: .5cqw 2.4cqw; font: 800 2cqw "Baloo 2", sans-serif; color: #fff; background: #2f7d32; border: .25cqw solid #fff; border-radius: 1.6cqw; box-shadow: 0 .4cqw 0 #1d5220; cursor: pointer; }
+.botao-multi.claro { color: #2b2118; background: #fffaf0; border-color: #7a5534; box-shadow: 0 .4cqw 0 #b99a72; }
+.botao-multi:focus-visible { outline: .3cqw solid #2b2118; }
+.botao-multi:disabled { opacity: .5; cursor: default; }
+.versus { display: flex; align-items: center; justify-content: center; gap: 4cqw; }
+.versus > b { font-size: 6cqw; }
+.jogador { width: 20cqw; padding: 1cqw; background: #ffeb8e; border-radius: .4cqw; }
+.jogador.dois { background: #c2dcff; }
+.jogador canvas { height: 14cqw; }
+.jogador .mao { display: block; font-size: 2.6cqw; white-space: nowrap; overflow: hidden; }
+.jogador .estado { font-size: 1.6cqw; font-weight: 800; }
+.contagem { font-size: 14cqw; line-height: 1; }

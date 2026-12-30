@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>SPEAK-A-BEL! - Rewards and Scoring</title>
+  <link rel="stylesheet" href="admin.css">
+  <style>
+    .campos-regras { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; align-items: end; }
+    .bloco { margin-bottom: 16px; }
+    .bloco .formulario { padding: 0; }
+    .miniatura { width: 56px; height: 56px; object-fit: contain; background: #f8fafc; border-radius: 8px; }
+    .miniatura-escolha:has(:checked) { border-color: #e85a8a; }
+    .miniatura-escolha:has(:disabled) { opacity: .45; cursor: default; }
+    .galeria { max-height: 34vh; overflow-y: auto; }
+    #dlg-recompensa { width: min(640px, 94vw); }
+  </style>
+</head>
+<body class="painel" hidden>
+  <nav id="menu-lateral" class="menu-lateral"></nav>
+  <main class="conteudo">
+    <a class="voltar" id="voltar" href="conteudo.html">&larr; Content Management</a>
+    <div class="cabecalho"><h1>Rewards and Scoring</h1></div>
+    <div id="series" class="abas" role="tablist"></div>
+    <div class="linha-ferramentas">
+      <label class="filtro">Nível <select id="nivel"></select></label>
+      <label class="filtro">Jogo <select id="jogo"></select></label>
+    </div>
+    <p class="nota-topo">Você está editando: <b id="escopo"></b>. Campo vazio usa o valor mais geral, mostrado em cinza.
+      O mais específico vence: nível + jogo, depois nível, depois ano + jogo, depois ano. As alterações valem para as próximas partidas.</p>
+
+    <section class="bloco">
+      <h2>Pontos</h2>
+      <form id="form-pontos" class="formulario">
+        <div class="campos-regras" id="campos-pontos"></div>
+        <p class="nota" id="exemplo"></p>
+        <p class="erro" data-erro></p>
+        <div class="botoes"><button type="submit">Salvar pontos</button></div>
+      </form>
+    </section>
+    <section class="bloco">
+      <h2>Moedas</h2>
+      <form id="form-moedas" class="formulario">
+        <div class="campos-regras" id="campos-moedas"></div>
+        <p class="nota">Independente dos pontos: salvar aqui não altera os pontos, e salvar os pontos não altera as moedas.</p>
+        <p class="erro" data-erro></p>
+        <div class="botoes"><button type="submit">Salvar moedas</button></div>
+      </form>
+    </section>
+    <section class="bloco">
+      <div class="cabecalho"><h2>Itens de recompensa</h2><button id="nova" type="button" class="principal">Add reward</button></div>
+      <div id="lista"></div>
+    </section>
+  </main>
+  <dialog id="dlg-recompensa"></dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="admin-comum.js"></script>
+  <script src="conteudo-comum.js"></script>
+  <script src="../avatar-itens.js"></script>
+  <script>
+    var CAMPOS_PONTOS = [
+      ['pontuacao_maxima', 'Pontuação máxima por partida', 1, 100, 1, 'pontos'],
+      ['pontos_precisao', 'Peso da precisão (acertos)', 1, 100, 1, 'pontos'],
+      ['pontos_resposta', 'Peso da velocidade das respostas', 0, 100, 1, 'pontos'],
+      ['pontos_conclusao', 'Peso do tempo total do jogo', 0, 100, 1, 'pontos'],
+      ['resposta_rapida_s', 'Resposta rápida: bônus inteiro até', .1, 3600, .1, 'segundos por resposta'],
+      ['resposta_lenta_s', 'Resposta lenta: sem bônus a partir de', .1, 3600, .1, 'segundos por resposta'],
+      ['conclusao_rapida_s', 'Jogo rápido: bônus inteiro até', .1, 3600, .1, 'segundos por questão'],
+      ['conclusao_lenta_s', 'Jogo lento: sem bônus a partir de', .1, 3600, .1, 'segundos por questão']
+    ];
+    var CAMPOS_MOEDAS = [['moedas_acerto', 'Moedas por resposta certa', 0, 100, 1, 'moedas']];
+    // Preenchidos juntos ou deixados vazios juntos (mesma regra do banco).
+    var GRUPOS = [['pontos_precisao', 'pontos_resposta', 'pontos_conclusao'], ['resposta_rapida_s', 'resposta_lenta_s'], ['conclusao_rapida_s', 'conclusao_lenta_s']];
+
+    var param = new URLSearchParams(location.search);
+    var serie = Number(param.get('serie'));
+    if (SERIES_CONTEUDO.indexOf(serie) < 0) serie = SERIES_CONTEUDO[0];
+    var selNivel = document.getElementById('nivel'), selJogo = document.getElementById('jogo');
+    var formPontos = document.getElementById('form-pontos'), formMoedas = document.getElementById('form-moedas');
+    var dlg = document.getElementById('dlg-recompensa');
+    var niveis = [], jogos = [], itens = [], recompensas = [], ganhadores = {}, herdadas = {}, pedido = 0;
+
+    // Endereço da imagem cadastrada no painel (Shop), arquivo do site ou do Storage.
+    function imagemItem(i) { return enderecoImagem(i.imagem); }
+    function nomeNivel(n) { return numeroNivel(n.numero) + (n.titulo ? ' - ' + n.titulo : ''); }
+    function nomeJogo(id) { return (jogos.find(function (j) { return j.id === id; }) || {}).nome || id; }
+    function opcoes(lista, vazio, atual) {
+      return (vazio ? '<option value="">' + vazio + '</option>' : '') + lista.map(function (o) {
+        return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(atual || '') ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+      }).join('');
+    }
+    function opcoesJogo() { return jogos.map(function (j) { return [j.id, j.nome]; }); }
+    function opcoesNivel() { return niveis.map(function (n) { return [n.id, nomeNivel(n)]; }); }
+
+    function montarSeries() {
+      var el = document.getElementById('series');
+      el.innerHTML = SERIES_CONTEUDO.map(function (s) {
+        return '<button type="button" role="tab" class="aba' + (s === serie ? ' atual' : '') + '" aria-selected="' + (s === serie) + '" data-serie="' + s + '">' + s + 'º YEAR</button>';
+      }).join('');
+      el.onclick = function (e) {
+        var b = e.target.closest('[data-serie]');
+        if (!b) return;
+        serie = Number(b.dataset.serie);
+        abrirSerie();
+      };
+    }
+
+    async function abrirSerie(nivelInicial) {
+      montarSeries();
+      document.getElementById('voltar').href = 'conteudo.html?serie=' + serie;
+      var r = await sb.from('niveis').select('id, numero, titulo').eq('serie', serie).eq('arquivado', false).order('numero');
+      if (r.error) { document.getElementById('lista').innerHTML = '<p class="erro">Não foi possível carregar os níveis.</p>'; return; }
+      niveis = r.data;
+      selNivel.innerHTML = opcoes(opcoesNivel(), 'Todos os níveis', nivelInicial);
+      carregarRegras();
+      carregarRecompensas();
+    }
+
+    // ---------- Pontos e moedas ----------
+    function montarCampos(alvo, campos, proprias) {
+      document.getElementById(alvo).innerHTML = campos.map(function (c) {
+        var h = herdadas[c[0]], v = proprias[c[0]];
+        return '<label>' + c[1] + '<input type="number" name="' + c[0] + '" min="' + c[2] + '" max="' + c[3] + '" step="' + c[4] + '" value="' + (v == null ? '' : v) +
+          '" placeholder="' + (h == null ? 'varia por jogo' : h) + '"><small>' + c[5] + '</small></label>';
+      }).join('');
+    }
+    async function carregarRegras() {
+      var n = niveis.find(function (x) { return x.id === Number(selNivel.value); });
+      document.getElementById('escopo').textContent = serie + 'º ano, ' + (n ? nomeNivel(n) : 'todos os níveis') + ', ' + (selJogo.value ? nomeJogo(selJogo.value) : 'todos os jogos');
+      var meu = ++pedido;
+      var r = await sb.rpc('admin_regras', { p_serie: serie, p_nivel: n ? n.id : null, p_jogo: selJogo.value || null });
+      if (meu !== pedido) return;
+      if (r.error) { formPontos.querySelector('[data-erro]').textContent = 'Não foi possível carregar as regras.'; return; }
+      herdadas = r.data.herdadas;
+      montarCampos('campos-pontos', CAMPOS_PONTOS, r.data.proprias || {});
+      montarCampos('campos-moedas', CAMPOS_MOEDAS, r.data.proprias || {});
+      formPontos.querySelector('[data-erro]').textContent = formMoedas.querySelector('[data-erro]').textContent = '';
+      exemplo();
+    }
+    // Mesma conta do banco (private.calcular_pontos), para mostrar o efeito antes de salvar.
+    function exemplo() {
+      function v(k) { var t = formPontos[k].value; return Number(t === '' ? herdadas[k] : t); }
+      var mx = v('pontuacao_maxima'), pp = v('pontos_precisao'), pr = v('pontos_resposta'), pc = v('pontos_conclusao'), soma = pp + pr + pc;
+      function conta(a, vel) { return Math.max(0, Math.min(a < 1 ? mx - 1 : mx, Math.round(mx * a * (pp + (pr + pc) * vel) / soma))); }
+      document.getElementById('exemplo').textContent = 'Com estes valores: tudo certo e rápido = ' + conta(1, 1) + '; tudo certo e devagar = ' + conta(1, 0) +
+        '; metade certa e rápido = ' + conta(.5, 1) + '. Em um jogo de 6 questões, cada acerto vale de ' + (mx * pp / soma / 6).toFixed(1).replace('.', ',') + ' a ' + (mx / 6).toFixed(1).replace('.', ',') + ' pontos.';
+    }
+    async function salvarRegras(form, campos) {
+      var erro = form.querySelector('[data-erro]'), dados = { serie: selNivel.value ? null : serie, nivel_id: Number(selNivel.value) || null, jogo_id: selJogo.value || null, atualizado_em: new Date().toISOString() };
+      campos.forEach(function (c) { dados[c[0]] = form[c[0]].value === '' ? null : Number(form[c[0]].value); });
+      erro.textContent = '';
+      if (form === formPontos) {
+        if (GRUPOS.some(function (g) { var n = g.filter(function (k) { return dados[k] == null; }).length; return n && n < g.length; })) {
+          erro.textContent = 'Preencha juntos (ou deixe vazios juntos): os três pesos; os dois tempos de resposta; os dois tempos do jogo.'; return;
+        }
+        if (dados.pontos_precisao != null && dados.pontos_precisao < dados.pontos_resposta + dados.pontos_conclusao) {
+          erro.textContent = 'O peso da precisão precisa ser pelo menos igual à soma dos dois pesos de velocidade.'; return;
+        }
+        if ((dados.resposta_rapida_s != null && dados.resposta_lenta_s <= dados.resposta_rapida_s) || (dados.conclusao_rapida_s != null && dados.conclusao_lenta_s <= dados.conclusao_rapida_s)) {
+          erro.textContent = 'O tempo lento precisa ser maior que o rápido.'; return;
+        }
+      }
+      var botao = form.querySelector('[type=submit]'), texto = botao.textContent;
+      botao.disabled = true;
+      // Só as colunas deste formulário são gravadas; as do outro não mudam.
+      var r = await sb.from('pontuacao_regras').upsert(dados, { onConflict: 'serie,nivel_id,jogo_id' });
+      botao.disabled = false;
+      if (r.error) { erro.textContent = 'Não foi possível salvar.'; return; }
+      botao.textContent = 'Salvo!';
+      setTimeout(function () { botao.textContent = texto; }, 1500);
+    }
+
+    // ---------- Itens de recompensa ----------
+    async function carregarRecompensas() {
+      var lista = document.getElementById('lista');
+      var rs = await Promise.all([
+        sb.from('loja_itens').select('id, categoria, nome, imagem').eq('exclusivo', true).order('categoria').order('id'),
+        sb.from('recompensas').select('id, nivel_id, criterio, jogo_id, pontuacao_minima, item_id, ativa').order('pontuacao_minima'),
+        sb.from('recompensas_aluno').select('recompensa_id')
+      ]);
+      if (rs.some(function (r) { return r.error; })) { lista.innerHTML = '<p class="erro">Não foi possível carregar as recompensas.</p>'; return; }
+      itens = rs[0].data; recompensas = rs[1].data; ganhadores = {};
+      rs[2].data.forEach(function (g) { ganhadores[g.recompensa_id] = (ganhadores[g.recompensa_id] || 0) + 1; });
+      listar();
+    }
+    function listar() {
+      var lista = document.getElementById('lista');
+      document.getElementById('nova').disabled = !itens.length;
+      var visiveis = recompensas.map(function (r) { return { r: r, n: niveis.find(function (n) { return n.id === r.nivel_id; }) }; })
+        .filter(function (x) { return x.n && (!selNivel.value || x.n.id === Number(selNivel.value)); })
+        .sort(function (a, b) { return a.n.numero - b.n.numero || a.r.pontuacao_minima - b.r.pontuacao_minima; });
+      var aviso = itens.length ? '' : '<p class="vazio">Ainda não há itens exclusivos no catálogo. Assim que eles forem acrescentados, poderão ser escolhidos aqui.</p>';
+      if (!visiveis.length) { lista.innerHTML = aviso || '<p class="vazio">Nenhuma recompensa.</p>'; return; }
+      lista.innerHTML = aviso + '<div class="tabela-rolagem"><table class="tabela"><thead><tr><th></th><th>Nível</th><th>Requisito</th><th>Pontos</th><th>Item</th><th>Situação</th><th>Conquistada por</th><th></th></tr></thead><tbody>' +
+        visiveis.map(function (x) {
+          var r = x.r, item = itens.find(function (i) { return i.id === r.item_id; });
+          return '<tr' + (r.ativa ? '' : ' class="inativo"') + '><td>' + (item ? '<img class="miniatura" src="' + imagemItem(item) + '" alt="">' : '') + '</td>' +
+            '<td>' + esc(nomeNivel(x.n)) + '</td><td>' + (r.criterio === 'soma' ? 'Soma dos 3 jogos' : 'Uma partida: ' + (r.jogo_id ? esc(nomeJogo(r.jogo_id)) : 'qualquer jogo')) + '</td>' +
+            '<td>' + r.pontuacao_minima + '</td><td>' + esc(r.item_id) + '</td>' +
+            '<td><span class="etiqueta ' + (r.ativa ? 'ok' : 'desligado') + '">' + (r.ativa ? 'Ativa' : 'Desativada') + '</span></td><td>' + (ganhadores[r.id] || 0) + '</td>' +
+            '<td class="acoes"><button type="button" data-acao="editar" data-id="' + r.id + '">Editar</button>' +
+            '<button type="button" data-acao="ativar" data-id="' + r.id + '">' + (r.ativa ? 'Desativar' : 'Ativar') + '</button>' +
+            (ganhadores[r.id] ? '' : '<button type="button" data-acao="excluir" data-id="' + r.id + '">Excluir</button>') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    function mensagem(e) { return e.code === '23505' ? 'Este item já está em outra recompensa ativa.' : 'Não foi possível salvar a recompensa.'; }
+
+    async function agir(e) {
+      var b = e.target.closest('[data-acao]');
+      if (!b) return;
+      var r = recompensas.find(function (x) { return x.id === Number(b.dataset.id); }), q;
+      if (b.dataset.acao === 'editar') { abrirRecompensa(r); return; }
+      if (b.dataset.acao === 'excluir') {
+        if (!confirm('Excluir esta recompensa? Nenhum aluno a conquistou.')) return;
+        q = await sb.from('recompensas').delete().eq('id', r.id);
+      } else q = await sb.from('recompensas').update({ ativa: !r.ativa }).eq('id', r.id);
+      if (q.error) alert(mensagem(q.error));
+      carregarRecompensas();
+    }
+
+    function abrirRecompensa(r) {
+      var novo = !r, travado = !novo && !!ganhadores[r.id];
+      r = r || { nivel_id: selNivel.value, criterio: 'soma', jogo_id: selJogo.value, pontuacao_minima: '', ativa: true };
+      var usados = recompensas.filter(function (x) { return x.ativa && x.id !== r.id; }).map(function (x) { return x.item_id; });
+      dlg.innerHTML = '<form class="formulario"><h2>' + (novo ? 'Nova recompensa' : 'Editar recompensa') + '</h2>' +
+        '<label>Nível (' + serie + 'º ano)<select name="nivel" required' + (travado ? ' disabled' : '') + '>' + opcoes(opcoesNivel(), 'Escolha', r.nivel_id) + '</select></label>' +
+        '<label>Requisito<select name="criterio">' + opcoes([['soma', 'Soma dos 3 jogos do nível (até 300)'], ['partida', 'Melhor partida em um jogo (até 100)']], '', r.criterio) + '</select></label>' +
+        '<label data-jogo>Jogo<select name="jogo">' + opcoes(opcoesJogo(), 'Qualquer jogo do nível', r.jogo_id) + '</select>' +
+        '<small>Os jogos são sorteados: se escolher um jogo, só ganha quem o tiver no sorteio.</small></label>' +
+        '<label>Pontuação mínima<input name="minimo" type="number" min="1" max="100" step="1" required value="' + r.pontuacao_minima + '">' +
+        '<small data-soma>Soma da melhor pontuação da criança em cada um dos 3 jogos sorteados. Tudo certo, mas devagar, soma cerca de 210.</small></label>' +
+        '<b>Item</b>' + (travado ? '<small>Alunos já conquistaram esta recompensa: para trocar o nível ou o item, desative-a e crie outra.</small>' : '') +
+        '<div class="galeria">' + itens.map(function (i) {
+          var fora = travado ? i.id !== r.item_id : usados.indexOf(i.id) >= 0;
+          return '<label class="miniatura-escolha" title="' + esc(i.id) + '"><input type="radio" name="item" required value="' + esc(i.id) + '"' + (i.id === r.item_id ? ' checked' : '') + (fora ? ' disabled' : '') + '>' +
+            '<img loading="lazy" src="' + imagemItem(i) + '" alt=""><span>' + esc(i.nome || i.id) + '</span><small>' + esc(i.categoria) + (fora && !travado ? ' · em uso' : '') + '</small></label>';
+        }).join('') + '</div><p class="erro" data-erro></p>' +
+        '<div class="botoes"><button type="button" class="secundario" data-cancelar>Cancelar</button><button type="submit">' + (novo ? 'Salvar e ativar' : 'Salvar') + '</button></div></form>';
+      var form = dlg.querySelector('form'), campoJogo = dlg.querySelector('[data-jogo]');
+      form.criterio.onchange = function () {
+        var soma = form.criterio.value === 'soma';
+        campoJogo.style.display = soma ? 'none' : '';
+        dlg.querySelector('[data-soma]').hidden = !soma;
+        form.minimo.max = soma ? 300 : 100;
+      };
+      form.criterio.onchange();
+      dlg.querySelector('[data-cancelar]').onclick = function () { dlg.close(); };
+      form.onsubmit = async function (e) {
+        e.preventDefault();
+        var dados = { nivel_id: Number(form.nivel.value), criterio: form.criterio.value, jogo_id: form.criterio.value === 'soma' ? null : form.jogo.value || null,
+          pontuacao_minima: Number(form.minimo.value), item_id: form.querySelector('[name=item]:checked').value };
+        var q = novo ? await sb.from('recompensas').insert(dados) : await sb.from('recompensas').update(dados).eq('id', r.id);
+        if (q.error) { form.querySelector('[data-erro]').textContent = mensagem(q.error); return; }
+        dlg.close();
+        carregarRecompensas();
+      };
+      dlg.showModal();
+    }
+
+    (async function () {
+      var perfil = await exigirAdmin();
+      if (!perfil) return;
+      montarMenu('content', perfil);
+      document.body.hidden = false;
+      var r = await sb.from('jogos').select('id, nome').order('ordem');
+      jogos = r.data || [];
+      selJogo.innerHTML = opcoes(opcoesJogo(), 'Todos os jogos');
+      selNivel.onchange = function () { carregarRegras(); listar(); };
+      selJogo.onchange = carregarRegras;
+      formPontos.oninput = exemplo;
+      formPontos.onsubmit = function (e) { e.preventDefault(); salvarRegras(formPontos, CAMPOS_PONTOS); };
+      formMoedas.onsubmit = function (e) { e.preventDefault(); salvarRegras(formMoedas, CAMPOS_MOEDAS); };
+      document.getElementById('nova').onclick = function () { abrirRecompensa(null); };
+      document.getElementById('lista').onclick = agir;
+      abrirSerie(param.get('nivel'));
+    })();
+  </script>
+</body>
+</html>

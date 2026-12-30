@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>SPEAK-A-BEL! - Content Management</title>
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body class="painel" hidden>
+  <nav id="menu-lateral" class="menu-lateral"></nav>
+  <main class="conteudo">
+    <div class="cabecalho">
+      <h1>Content Management</h1>
+      <div class="acoes"><button id="missoes" type="button">Missions</button>
+      <button id="recompensas" type="button">Rewards and Scoring</button>
+      <button id="novo" type="button" class="principal">Add new level</button></div>
+    </div>
+    <div id="series" class="abas" role="tablist"></div>
+    <p class="nota-topo">Cada ano escolar tem os próprios níveis. As turmas matutina e vespertina do mesmo ano usam o mesmo conteúdo.
+      Alterações só chegam aos alunos depois de PUBLISH CHANGES na página do nível.</p>
+    <div id="lista"></div>
+    <label class="filtro"><input type="checkbox" id="ver-arquivados"> Mostrar níveis arquivados</label>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="admin-comum.js"></script>
+  <script src="conteudo-comum.js"></script>
+  <script>
+    var serie = Number(new URLSearchParams(location.search).get('serie'));
+    if (SERIES_CONTEUDO.indexOf(serie) < 0) serie = SERIES_CONTEUDO[0];
+    var verArquivados = document.getElementById('ver-arquivados');
+    var niveis = [];
+
+    function montarSeries() {
+      var el = document.getElementById('series');
+      el.innerHTML = SERIES_CONTEUDO.map(function (s) {
+        return '<button type="button" role="tab" class="aba' + (s === serie ? ' atual' : '') + '" aria-selected="' + (s === serie) + '" data-serie="' + s + '">' + s + 'º YEAR</button>';
+      }).join('');
+      el.onclick = function (e) {
+        var b = e.target.closest('[data-serie]');
+        if (!b) return;
+        serie = Number(b.dataset.serie);
+        history.replaceState(null, '', '?serie=' + serie);
+        montarSeries();
+        listar();
+      };
+    }
+
+    async function listar() {
+      var lista = document.getElementById('lista');
+      var r = await sb.rpc('admin_conteudo_serie', { p_serie: serie });
+      if (r.error) { lista.innerHTML = '<p class="erro">Não foi possível carregar os níveis.</p>'; return; }
+      niveis = r.data;
+      var visiveis = niveis.filter(function (n) { return verArquivados.checked || !n.arquivado; });
+      if (!visiveis.length) { lista.innerHTML = '<p class="vazio">Nenhum nível.</p>'; return; }
+      lista.innerHTML = '<div class="cards cards-niveis">' + visiveis.map(function (n) {
+        var s = situacaoNivel(n);
+        return '<a class="card nivel-card' + (n.arquivado || !n.ativo ? ' inativo' : '') + '" href="nivel.html?id=' + n.id + '">' +
+          '<span class="rotulo">' + numeroNivel(n.numero) + '</span>' +
+          '<span class="titulo-nivel">' + esc(n.titulo || 'Sem título') + '</span>' +
+          '<span class="contagens">' + n.jogos + ' jogos · ' + n.palavras + ' palavras · ' + n.frases + ' frases</span>' +
+          '<span class="etiqueta ' + s.classe + '">' + esc(s.texto) + '</span></a>';
+      }).join('') + '</div>';
+    }
+
+    // Novo nível: próximo número da série (os arquivados contam, para não repetir número).
+    async function novoNivel() {
+      var numero = niveis.reduce(function (m, n) { return Math.max(m, n.numero); }, 0) + 1;
+      if (!confirm('Criar o ' + numeroNivel(numero) + ' do ' + serie + 'º YEAR? Ele começa vazio e não publicado.')) return;
+      var r = await sb.from('niveis').insert({ serie: serie, numero: numero }).select('id').single();
+      if (r.error) { alert('Não foi possível criar o nível.'); return; }
+      location.href = 'nivel.html?id=' + r.data.id;
+    }
+
+    (async function () {
+      var perfil = await exigirAdmin();
+      if (!perfil) return;
+      montarMenu('content', perfil);
+      document.body.hidden = false;
+      document.getElementById('novo').onclick = novoNivel;
+      document.getElementById('missoes').onclick = function () { location.href = 'missoes.html'; };
+      document.getElementById('recompensas').onclick = function () { location.href = 'recompensas.html?serie=' + serie; };
+      verArquivados.onchange = listar;
+      montarSeries();
+      listar();
+    })();
+  </script>
+</body>
+</html>

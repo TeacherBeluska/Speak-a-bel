@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SPEAK-A-BEL! - Missions</title>
+  <script src="tela-cheia.js"></script>
+  <script>
+    // Sem login, volta para a tela de entrada.
+    if (!sessionStorage.getItem('login')) { window.location.replace('index.html'); }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Patrick+Hand+SC&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="estilo.css">
+  <link rel="stylesheet" href="presentes.css">
+  <link rel="stylesheet" href="multiplayer.css">
+</head>
+<body class="tela-multi">
+  <div class="mesa">
+  <main class="livro">
+    <div class="area" id="missoes" aria-live="polite"></div>
+
+    <!-- X = MULTIPLAYER. Setas: página anterior (na primeira, MULTIPLAYER) e próxima página de missões. -->
+    <a class="aba aba-x" href="multiplayer.html" data-virar="esq" aria-label="Close and go back to Multiplayer"></a>
+    <button id="anterior" class="aba aba-esquerda" type="button" aria-label="Previous page"></button>
+    <button id="proxima" class="aba aba-direita" type="button" aria-label="Next page" hidden></button>
+    <!-- Folha que vira ao sair da página (mesma transição do menu). -->
+    <div class="folha" aria-hidden="true"><div class="face frente"></div><div class="face verso"></div><div class="sombra"></div></div>
+  </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="admin/supabase-config.js"></script>
+  <script src="supabase-aluno.js"></script>
+  <script src="avatar-itens.js"></script>
+  <script src="avatar-desenho.js"></script>
+  <script src="multiplayer-comum.js"></script>
+  <script src="presentes.js"></script>
+  <script>
+    var POR_PAGINA = 6, pagina = 0, missoes = [];
+    var UNIDADE = { partidas: ['game', 'games'], acertos: ['correct answer', 'correct answers'], duelos: ['match', 'matches'], colegas: ['classmate', 'classmates'] };
+    var ESTADO = { andamento: 'IN PROGRESS', breve: 'COMING SOON!', resgatada: 'REWARD COLLECTED' };
+    var MOEDA = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="18" fill="#ffd23f" stroke="#7a5534" stroke-width="2.5"/><circle cx="24" cy="24" r="12" fill="none" stroke="#e0a100" stroke-width="3"/></svg>';
+    var area = document.getElementById('missoes');
+
+    function paginas() { return Math.max(1, Math.ceil(missoes.length / POR_PAGINA)); }
+    function premio(r) {
+      if (r.tipo === 'moedas') return MOEDA + r.moedas + ' COINS';
+      if (r.tipo === 'caixa') return Presentes.CAIXA + 'SURPRISE BOX';
+      return '<canvas width="120" height="120"></canvas>' + escapar(Presentes.nomeDe(r).toUpperCase());
+    }
+    function cartao(m) {
+      var d = document.createElement('article');
+      d.className = 'missao ' + m.status;
+      d.innerHTML = '<img src="imagens/multiplayer/' + m.ilustracao + '.webp" alt=""><div>' +
+        '<h2 class="mao">' + escapar(m.nome) + '</h2><p>' + escapar(m.descricao) + '</p>' +
+        '<div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="' + m.quantidade + '" aria-valuenow="' + m.progresso + '">' +
+        '<i style="width:' + m.progresso / m.quantidade * 100 + '%"></i><b>' + (m.status === 'concluida' ? 'MISSION COMPLETED!' : 'Progress: ' + m.progresso + '/' + m.quantidade + ' ' + UNIDADE[m.objetivo][m.quantidade === 1 ? 0 : 1]) + '</b></div>' +
+        '<div class="pe-missao"><span class="premio">' + premio(m.recompensa) + '</span>' +
+        (m.status === 'concluida' ? '<button class="resgatar" type="button">GET REWARD</button>' : '<span>' + ESTADO[m.status] + '</span>') + '</div></div>';
+      if (m.recompensa.tipo === 'item') Presentes.desenharItem(d.querySelector('canvas'), m.recompensa);
+      if (m.status === 'concluida') d.querySelector('button').onclick = function () {
+        Presentes.abrir({ id: 'missao-' + m.registro, caixa: m.recompensa.tipo === 'caixa', rpc: 'resgatar_missao', args: { p_registro: m.registro } }, carregar);
+      };
+      return d;
+    }
+    function mostrar() {
+      pagina = Math.min(pagina, paginas() - 1);
+      area.innerHTML = '';
+      [['um', 'MISSIONS'], ['dois', '']].forEach(function (f, i) {
+        var s = document.createElement('section');
+        s.className = 'folha-missoes ' + f[0];
+        s.innerHTML = '<h1 class="titulo-missoes mao"><span>' + f[1] + '</span>' + (i && paginas() > 1 ? '<small>Page ' + (pagina + 1) + ' of ' + paginas() + '</small>' : '') + '</h1>';
+        missoes.slice(pagina * POR_PAGINA + i * 3, pagina * POR_PAGINA + i * 3 + 3).forEach(function (m) { s.appendChild(cartao(m)); });
+        if (!i && !missoes.length) s.insertAdjacentHTML('beforeend', '<p class="vazio-multi">New missions are coming soon!</p>');
+        area.appendChild(s);
+      });
+      area.querySelectorAll('h2').forEach(caber);
+      document.getElementById('proxima').hidden = pagina + 1 >= paginas();
+    }
+    function trocar(p, esq) { virar(function () { pagina = p; mostrar(); desvirar(); }, esq); }
+    document.getElementById('anterior').onclick = function () {
+      if (pagina) trocar(pagina - 1, true); else virar(function () { window.location.href = 'multiplayer.html'; }, true);
+    };
+    document.getElementById('proxima').onclick = function () { trocar(pagina + 1); };
+
+    function carregar() {
+      sbAluno.rpc('minhas_missoes').then(function (r) {
+        if (r.error) throw r.error;
+        missoes = r.data || [];
+        mostrar();
+      }).catch(function (e) {
+        console.warn('MISSIONS:', e);
+        if (!missoes.length) area.innerHTML = '<p class="erro-multi">Could not load the missions. Check the internet and try again.</p>';
+      });
+    }
+    carregar();
+    window.addEventListener('pageshow', function (e) { if (e.persisted) carregar(); });
+  </script>
+</body>
+</html>

@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>SPEAK-A-BEL! - Shop</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="admin.css">
+  <style>
+    /* Tema de livro de histórias, só nesta seção: folha de papel, abas de caderno, fitas e contorno desenhado. */
+    .loja-livro .conteudo { background: #3a4a5c; }
+    .folha {
+      position: relative; padding: 26px 28px 34px; border-radius: 6px 18px 18px 6px;
+      background: #fcecd0; box-shadow: inset 14px 0 18px -12px rgba(122, 85, 52, .45), 0 10px 0 #e9d3ad, 0 14px 22px rgba(0, 0, 0, .35);
+      font-family: "Baloo 2", "Trebuchet MS", Arial, sans-serif; color: #5a3d24;
+    }
+    .folha h1 { margin: 0; font-size: 2.2rem; font-weight: 800; color: #d6336c; letter-spacing: .02em; }
+    .folha .nota { margin: 4px 0 18px; color: #7a5534; font-size: .95rem; }
+    .topo-folha { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+    .botao-novo {
+      padding: 12px 26px; font: 800 1.15rem "Baloo 2", sans-serif; letter-spacing: .04em; color: #fff; cursor: pointer;
+      background: #3cb371; border: 3px solid #fff; border-radius: 16px; box-shadow: 0 5px 0 #23834d; transform: rotate(-1.5deg);
+    }
+    .botao-novo:hover { transform: rotate(-1.5deg) translateY(-2px); }
+    /* Abas das categorias, como marcadores de caderno. */
+    .abas { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding-left: 6px; }
+    .aba-cat {
+      padding: 6px 14px 4px; font: 700 .9rem "Baloo 2", sans-serif; color: #7a5534; cursor: pointer;
+      background: #f6d9a8; border: 2px solid #7a5534; border-bottom: none; border-radius: 12px 12px 0 0;
+    }
+    .aba-cat small { margin-left: 4px; font-weight: 500; opacity: .75; }
+    .aba-cat.ativa { background: #fff8ea; color: #d6336c; position: relative; top: 2px; }
+    .secao {
+      min-height: 240px; padding: 18px; background: #fff8ea; border: 2px solid #7a5534; border-radius: 0 14px 14px 14px;
+      background-image: repeating-linear-gradient(transparent 0 31px, #f0dcc0 31px 32px);
+    }
+    .secao h2 { margin: 0 0 12px; font-size: 1.4rem; color: #1d6fd8; }
+    .grade-itens { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 18px; }
+    .peca {
+      position: relative; display: flex; flex-direction: column; gap: 6px; padding: 10px 10px 12px;
+      background: #fff; border: 2.5px solid #f59a86; border-radius: 18px; box-shadow: 0 4px 0 rgba(229, 115, 93, .3);
+    }
+    .peca.fora { opacity: .6; }
+    .peca canvas { width: 100%; aspect-ratio: 1; background: repeating-conic-gradient(#f7efe2 0 25%, #fff 0 50%) 0 0 / 16px 16px; border-radius: 12px; }
+    .peca .nome { font-weight: 800; font-size: 1.02rem; line-height: 1.15; color: #5a3d24; word-break: break-word; }
+    .peca .linha { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: .85rem; color: #7a5534; }
+    .moeda-preco { display: inline-flex; align-items: center; gap: 4px; font-weight: 800; font-size: 1.05rem; color: #7a5534; }
+    .moeda-preco svg { width: 20px; height: 20px; }
+    .selo-premium {
+      position: absolute; top: -10px; left: 50%; transform: translateX(-50%); padding: 0 9px; font-size: .7rem; font-weight: 800;
+      letter-spacing: .05em; line-height: 1.6; color: #fff; background: #9b6bd6; border: 2px solid #fff; border-radius: 10px; white-space: nowrap;
+    }
+    .etiqueta-item {
+      position: absolute; top: 46%; right: -8px; transform: rotate(-8deg); max-width: 80%; overflow: hidden; text-overflow: ellipsis;
+      padding: 1px 8px; font-size: .68rem; font-weight: 800; letter-spacing: .05em; line-height: 1.5; color: #fff; white-space: nowrap;
+      background: #ff6b6b; border: 2px dashed #fff; border-radius: 4px; box-shadow: 0 2px 0 #c94a4a;
+    }
+    .marca-sit { padding: 0 8px; border-radius: 8px; font-size: .75rem; font-weight: 700; background: #dff5e8; color: #1f7a45; }
+    .marca-sit.fora { background: #f1f1f1; color: #777; }
+    .marca-sit.recompensa { background: #fff1c2; color: #8a6100; }
+    .acoes-item { display: flex; gap: 6px; }
+    .acoes-item button {
+      flex: 1; padding: 5px 6px; font: 700 .85rem "Baloo 2", sans-serif; cursor: pointer; border-radius: 10px;
+      border: 2px solid #7a5534; background: #ffe680; color: #5a3d24;
+    }
+    .acoes-item button.excluir { background: #fff; color: #c0392b; border-color: #c0392b; }
+    .vazio-secao { padding: 30px 10px; text-align: center; color: #7a5534; font-size: 1.05rem; }
+    /* Janela de cadastro e edição. */
+    #dlg-item { width: min(760px, 96vw); padding: 0; border: 3px solid #7a5534; border-radius: 18px; background: #fcecd0; }
+    #dlg-item::backdrop { background: rgba(35, 49, 77, .6); }
+    #dlg-item .formulario { font-family: "Baloo 2", "Trebuchet MS", sans-serif; color: #5a3d24; }
+    #dlg-item h2 { color: #d6336c; font-size: 1.6rem; }
+    #dlg-item [hidden] { display: none !important; }
+    .colunas { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 18px; }
+    .previa { display: flex; flex-direction: column; gap: 8px; min-width: 0; background: none; }
+    .previa input[type=file] { width: 100%; box-sizing: border-box; font-size: .85rem; }
+    .previa canvas { box-sizing: border-box; width: 100%; height: auto; aspect-ratio: 1; border: 2px dashed #7a5534; border-radius: 14px;
+      background: repeating-conic-gradient(#f7efe2 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
+    .marcar { flex-direction: row !important; align-items: center; gap: 8px !important; }
+    .marcar input { width: 20px; height: 20px; }
+    .par { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    #dlg-item .formulario input, #dlg-item .formulario select { border-color: #d9b98a; background: #fff; font-family: inherit; }
+    #dlg-item .botoes button { font-family: inherit; font-size: 1rem; }
+    @media (max-width: 640px) { .colunas, .par { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body class="painel loja-livro" hidden>
+  <nav id="menu-lateral" class="menu-lateral"></nav>
+  <main class="conteudo">
+    <div class="folha">
+      <div class="topo-folha">
+        <div>
+          <h1>Shop</h1>
+          <p class="nota">Catálogo da AVATAR SHOP. O que for salvo aqui aparece na loja dos alunos e em "Meu avatar" (depois da compra).
+            As peças padrão do avatar não entram aqui: são gratuitas para todos.</p>
+        </div>
+        <button type="button" class="botao-novo" id="novo">ADD NEW ITEM</button>
+      </div>
+      <div class="abas" id="abas" role="tablist"></div>
+      <section class="secao" id="secao"></section>
+    </div>
+  </main>
+  <dialog id="dlg-item"></dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="admin-comum.js"></script>
+  <script src="../avatar-itens.js"></script>
+  <script src="../avatar-desenho.js"></script>
+  <script>
+    // Preço comum de cada categoria (decisão de Bel de 2026-12-14). PREMIUM sugere o dobro, e o valor pode ser alterado.
+    // SKIN, EYES, EYEBROWS, MOUTH e SHOES ainda não tinham preço: valores provisórios.
+    var PRECO_BASE = { 'SKIN': 50, 'HAIR': 60, 'TOP HAIR': 60, 'EYES': 50, 'EYEBROWS': 50, 'MOUTH': 50,
+      'ACCESSORIES': 50, 'SHIRTS': 70, 'PANTS': 70, 'OUTFITS': 80, 'SHOES': 70, 'HATS': 50 };
+    var ETIQUETAS = ['NEW', 'LIMITED', 'SPECIAL', 'EXCLUSIVE', 'RARE'];
+    var CORES = [['fixa', 'Fixa (a imagem fica como está)'], ['inteira', 'Peça inteira muda de cor'],
+                 ['parcial', 'Só a parte cinza muda de cor']];
+    // Regras da arte (as mesmas das peças atuais): quadro de 512 x 512; a parte "cinza" combinada é o azul-acinzentado claro;
+    // no cabelo com franja, o que fica acima de y = 232 é desenhado na frente da cabeça.
+    var QUADRO = 512, LINHA_FRANJA = 232;
+    var MOEDA = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="18" fill="#ffd23f" stroke="#7a5534" stroke-width="2.5"/>' +
+                '<circle cx="24" cy="24" r="12" fill="none" stroke="#e0a100" stroke-width="3"/></svg>';
+
+    var itens = [], compras = {}, categoriaAtiva = CATEGORIAS[0].id;
+    var dlg = document.getElementById('dlg-item');
+
+    async function carregar() {
+      var ri = await sb.from('loja_itens').select('*').eq('excluido', false).order('ordem').order('id');
+      var rc = await sb.from('inventario').select('item_id');
+      if (ri.error || rc.error) { document.getElementById('secao').innerHTML = '<p class="erro">Não foi possível carregar os itens da loja.</p>'; return; }
+      itens = ri.data;
+      compras = {};
+      rc.data.forEach(function (c) { compras[c.item_id] = (compras[c.item_id] || 0) + 1; });
+      montarAbas();
+      listar();
+    }
+
+    // ---------- Seções por categoria ----------
+    function montarAbas() {
+      var abas = document.getElementById('abas');
+      abas.innerHTML = CATEGORIAS.map(function (c) {
+        var n = itens.filter(function (i) { return i.categoria === c.id; }).length;
+        return '<button type="button" role="tab" class="aba-cat' + (c.id === categoriaAtiva ? ' ativa' : '') + '" data-cat="' + esc(c.id) + '">' +
+          esc(c.id) + '<small>' + n + '</small></button>';
+      }).join('');
+      abas.querySelectorAll('.aba-cat').forEach(function (b) {
+        b.onclick = function () { categoriaAtiva = b.dataset.cat; montarAbas(); listar(); };
+      });
+    }
+
+    function listar() {
+      var secao = document.getElementById('secao');
+      var daCategoria = itens.filter(function (i) { return i.categoria === categoriaAtiva; });
+      secao.innerHTML = '<h2>' + esc(categoriaAtiva) + '</h2>' + (daCategoria.length ? '<div class="grade-itens"></div>'
+        : '<p class="vazio-secao">Nenhum item nesta categoria. Na loja dos alunos aparece "Coming soon!".</p>');
+      var grade = secao.querySelector('.grade-itens');
+      daCategoria.forEach(function (i) {
+        var cartao = document.createElement('div');
+        cartao.className = 'peca' + (i.a_venda || i.exclusivo ? '' : ' fora');
+        var situacao = i.exclusivo ? '<span class="marca-sit recompensa">REWARD</span>'
+          : '<span class="marca-sit' + (i.a_venda ? '' : ' fora') + '">' + (i.a_venda ? 'À venda' : 'Fora da loja') + '</span>';
+        cartao.innerHTML = '<canvas width="200" height="200"></canvas>' +
+          (i.premium ? '<span class="selo-premium">PREMIUM</span>' : '') +
+          (i.etiqueta ? '<span class="etiqueta-item">' + esc(i.etiqueta) + '</span>' : '') +
+          '<div class="nome">' + esc(i.nome) + '</div>' +
+          '<div class="linha">' + (i.exclusivo ? '<span>sem preço</span>' : '<span class="moeda-preco">' + MOEDA + i.preco + '</span>') + situacao + '</div>' +
+          '<div class="linha"><span>Compras: ' + (compras[i.id] || 0) + '</span></div>' +
+          '<div class="acoes-item"><button type="button" data-editar>Editar</button><button type="button" class="excluir" data-excluir>Excluir</button></div>';
+        cartao.querySelector('[data-editar]').onclick = function () { abrirItem(i); };
+        cartao.querySelector('[data-excluir]').onclick = function () { excluir(i); };
+        grade.appendChild(cartao);
+        desenharMiniatura(cartao.querySelector('canvas'), i);
+      });
+    }
+
+    // ---------- Imagens ----------
+    function carregarImagem(src) {
+      return new Promise(function (resolver) {
+        if (!src) { resolver(null); return; }
+        var img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = function () { resolver(img); };
+        img.onerror = function () { resolver(null); };
+        img.src = src;
+      });
+    }
+    function corPrevia(categoria) {
+      return (CATEGORIAS.filter(function (c) { return c.id === categoria; })[0].grupoDeCor === 'cabelo' ? PALETA_CABELO : PALETA_ROUPA)[2];
+    }
+    // Miniatura igual à da loja: a peça recortada, com a cor de exemplo nas peças de cor personalizável.
+    function desenharMiniatura(cv, i) {
+      Promise.all([carregarImagem(enderecoImagem(i.imagem)), carregarImagem(enderecoImagem(i.imagem_frente))]).then(function (imgs) {
+        return carregarImagem(enderecoImagem(i.imagem_fixa)).then(function (fixa) {
+          if (imgs[0]) imgs[0].fixo = fixa;
+          var ctx = cv.getContext('2d');
+          ctx.clearRect(0, 0, cv.width, cv.height);
+          var r = i.recorte || [0, 0, QUADRO, QUADRO], w = r[2] - r[0], h = r[3] - r[1];
+          var e = Math.min(cv.width * .84 / w, cv.height * .84 / h, 3), dw = w * e, dh = h * e;
+          imgs.forEach(function (img) {
+            if (!img) return;
+            var parte = document.createElement('canvas');
+            parte.width = cv.width; parte.height = cv.height;
+            AvatarDesenho.desenhar(parte.getContext('2d'), img, i.cor !== 'fixa' ? corPrevia(i.categoria) : null,
+              [r[0], r[1], w, h], [(cv.width - dw) / 2, (cv.height - dh) / 2, dw, dh], Number(i.clarear));
+            ctx.drawImage(parte, 0, 0);
+          });
+        });
+      });
+    }
+
+    // Imagem enviada -> quadro de 512 x 512 (precisa ser quadrada, como as peças do Canva, para encaixar no avatar).
+    function lerArquivo(arquivo) {
+      return new Promise(function (resolver, rejeitar) {
+        if (!/^image\/(png|webp)$/.test(arquivo.type)) { rejeitar(new Error('Envie um PNG ou WEBP com fundo transparente.')); return; }
+        if (arquivo.size > 5 * 1024 * 1024) { rejeitar(new Error('A imagem passa de 5 MB.')); return; }
+        var url = URL.createObjectURL(arquivo), img = new Image();
+        img.onload = function () {
+          URL.revokeObjectURL(url);
+          if (Math.abs(img.width - img.height) > 2) { rejeitar(new Error('A imagem precisa ser quadrada (ex.: 512 x 512), no mesmo quadro das outras peças do avatar.')); return; }
+          var cv = novoQuadro();
+          cv.getContext('2d').drawImage(img, 0, 0, QUADRO, QUADRO);
+          resolver(cv);
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); rejeitar(new Error('Não foi possível abrir a imagem.')); };
+        img.src = url;
+      });
+    }
+    function novoQuadro() { var cv = document.createElement('canvas'); cv.width = cv.height = QUADRO; return cv; }
+
+    // Item já cadastrado -> imagem inteira de novo (parte que muda de cor + parte fixa), para reprocessar sem novo envio.
+    async function imagemAtual(i) {
+      var imgs = await Promise.all([carregarImagem(enderecoImagem(i.imagem)), carregarImagem(enderecoImagem(i.imagem_fixa))]);
+      if (!imgs[0]) throw new Error('Não foi possível abrir a imagem atual. Envie a imagem de novo.');
+      var cv = novoQuadro(), ctx = cv.getContext('2d');
+      ctx.drawImage(imgs[0], 0, 0, QUADRO, QUADRO);
+      if (imgs[1]) ctx.drawImage(imgs[1], 0, 0, QUADRO, QUADRO);
+      try { ctx.getImageData(0, 0, 1, 1); } catch (e) { throw new Error('O navegador bloqueou a leitura da imagem atual. Envie a imagem de novo.'); }
+      return cv;
+    }
+
+    // Área ocupada pela peça (pixels visíveis), usada nas miniaturas.
+    function recorteDe(dados) {
+      var x0 = QUADRO, y0 = QUADRO, x1 = -1, y1 = -1;
+      for (var y = 0; y < QUADRO; y++) for (var x = 0; x < QUADRO; x++) {
+        if (dados[(y * QUADRO + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      }
+      return x1 < 0 ? null : [x0, y0, x1 + 1, y1 + 1];
+    }
+    // Parte "cinza" combinada: azul-acinzentado claro (matiz 190° a 235°, luminosidade >= 65%), mesmo critério das peças -COR2/-COR3.
+    function parteCinza(r, g, b) {
+      var mx = Math.max(r, g, b) / 255, mn = Math.min(r, g, b) / 255, d = mx - mn, l = (mx + mn) / 2;
+      if (d < 0.04 || l < 0.65) return false;
+      var h;
+      if (mx === r / 255) h = ((g - b) / 255 / d) % 6; else if (mx === g / 255) h = (b - r) / 255 / d + 2; else h = (r - g) / 255 / d + 4;
+      h = (h * 60 + 360) % 360;
+      return h >= 190 && h <= 235;
+    }
+    // Quanto clarear o cinza antes de aplicar a cor, para a peça ficar com a cor viva (premissa: o tom claro
+    // da peça, percentil 90 da luminosidade, chega a cerca de 235 de 255; entre 1 e 2,5).
+    function clarearDe(dados) {
+      var lum = [];
+      for (var k = 0; k < dados.length; k += 4) if (dados[k + 3] > 128) lum.push(0.299 * dados[k] + 0.587 * dados[k + 1] + 0.114 * dados[k + 2]);
+      if (!lum.length) return 1.25;
+      lum.sort(function (a, b) { return a - b; });
+      var p = lum[Math.floor(lum.length * 0.9)] || 1;
+      return Math.round(Math.min(2.5, Math.max(1, 235 / p)) * 100) / 100;
+    }
+
+    // Separa as partes conforme as regras escolhidas. Devolve os canvases a enviar e os valores calculados.
+    function processar(origem, cor, franja) {
+      var dados = origem.getContext('2d').getImageData(0, 0, QUADRO, QUADRO);
+      var recorte = recorteDe(dados.data);
+      if (!recorte) throw new Error('A imagem está vazia (toda transparente).');
+      var principal = origem, fixa = null;
+      if (cor === 'parcial') {
+        var tinge = new ImageData(QUADRO, QUADRO), resto = new ImageData(QUADRO, QUADRO), achou = 0;
+        for (var k = 0; k < dados.data.length; k += 4) {
+          var alvo = dados.data[k + 3] && parteCinza(dados.data[k], dados.data[k + 1], dados.data[k + 2]) ? tinge : resto;
+          if (alvo === tinge) achou++;
+          for (var c = 0; c < 4; c++) alvo.data[k + c] = dados.data[k + c];
+        }
+        if (!achou) throw new Error('Não há parte azul-acinzentada clara nesta imagem. Escolha outra opção de COLOR.');
+        principal = novoQuadro(); principal.getContext('2d').putImageData(tinge, 0, 0);
+        fixa = novoQuadro(); fixa.getContext('2d').putImageData(resto, 0, 0);
+      }
+      var clarear = cor === 'fixa' ? 1.25 : clarearDe(principal.getContext('2d').getImageData(0, 0, QUADRO, QUADRO).data);
+      var frente = null;
+      if (franja) {
+        frente = novoQuadro();
+        frente.getContext('2d').drawImage(principal, 0, 0, QUADRO, LINHA_FRANJA, 0, 0, QUADRO, LINHA_FRANJA);
+      }
+      return { principal: principal, fixa: fixa, frente: frente, recorte: recorte, clarear: clarear };
+    }
+
+    // Envia ao Supabase Storage (bucket "conteudo", pasta loja): o arquivo fica guardado de forma permanente.
+    async function enviar(canvas, nome) {
+      var blob = await new Promise(function (r) { canvas.toBlob(r, 'image/png'); });
+      var caminho = 'loja/' + nome + '.png';
+      var r = await sb.storage.from('conteudo').upload(caminho, blob, { contentType: 'image/png', upsert: false });
+      if (r.error) throw new Error('Não foi possível enviar a imagem (' + r.error.message + ').');
+      return sb.storage.from('conteudo').getPublicUrl(caminho).data.publicUrl;
+    }
+
+    // ---------- Cadastro e edição ----------
+    function abrirItem(item) {
+      var novo = !item;
+      var i = item || { categoria: categoriaAtiva, preco: PRECO_BASE[categoriaAtiva], premium: false, a_venda: true, cor: 'fixa',
+                        topo: false, franja: false, etiqueta: null, nome: '' };
+      var etiquetaPronta = !i.etiqueta || ETIQUETAS.indexOf(i.etiqueta) !== -1;
+      dlg.innerHTML = '<form class="formulario" novalidate><h2>' + (novo ? 'ADD NEW ITEM' : 'EDIT ITEM') + '</h2>' +
+        '<div class="colunas"><div class="previa"><canvas width="512" height="512" data-previa></canvas>' +
+        '<label>ITEM IMAGE<input type="file" name="arquivo" accept="image/png,image/webp">' +
+        '<small>PNG ou WEBP com fundo transparente, quadrado, no mesmo quadro das peças do Canva (512 x 512). ' + (novo ? '' : 'Deixe vazio para manter a imagem atual.') + '</small></label></div>' +
+        '<div class="formulario" style="padding:0">' +
+        '<label>ITEM NAME<input name="nome" maxlength="40" required value="' + esc(i.nome) + '"><small>Nome mostrado aos alunos (ex.: Premium Shirt 9).</small></label>' +
+        '<div class="par"><label>CATEGORY<select name="categoria">' + CATEGORIAS.map(function (c) {
+          return '<option' + (c.id === i.categoria ? ' selected' : '') + '>' + esc(c.id) + '</option>'; }).join('') + '</select></label>' +
+        '<label>PRICE (coins)<input name="preco" type="number" min="1" max="100000" step="1" value="' + (i.preco || '') + '"' + (i.exclusivo ? ' disabled' : '') + '>' +
+        '<small>' + (i.exclusivo ? 'Item de recompensa: não é vendido.' : 'Um jogo rende, em média, cerca de 5 moedas.') + '</small></label></div>' +
+        '<div class="par"><label class="marcar"><input type="checkbox" name="premium"' + (i.premium ? ' checked' : '') + '> PREMIUM</label>' +
+        '<label class="marcar"><input type="checkbox" name="a_venda"' + (i.a_venda ? ' checked' : '') + (i.exclusivo ? ' disabled' : '') + '> À venda na loja</label></div>' +
+        '<div class="par"><label>TAG<select name="etiqueta_lista"><option value="">Sem etiqueta</option>' +
+          ETIQUETAS.map(function (t) { return '<option' + (t === i.etiqueta ? ' selected' : '') + '>' + t + '</option>'; }).join('') +
+          '<option value="outra"' + (etiquetaPronta ? '' : ' selected') + '>Outra...</option></select></label>' +
+        '<label data-outra' + (etiquetaPronta ? ' hidden' : '') + '>Etiqueta própria<input name="etiqueta_outra" maxlength="14" value="' + (etiquetaPronta ? '' : esc(i.etiqueta)) + '"></label></div>' +
+        '<label>COLOR<select name="cor">' + CORES.map(function (c) { return '<option value="' + c[0] + '"' + (c[0] === i.cor ? ' selected' : '') + '>' + c[1] + '</option>'; }).join('') +
+        '</select><small>"Só a parte cinza": muda só o azul-acinzentado claro combinado; as outras cores do desenho ficam.</small></label>' +
+        '<label class="marcar"><input type="checkbox" name="topo"' + (i.topo ? ' checked' : '') + '> ALWAYS ON TOP (fica por cima de todas as outras peças)</label>' +
+        '<label class="marcar" data-franja><input type="checkbox" name="franja"' + (i.franja ? ' checked' : '') + '> HAIR WITH BANGS (cabelo com a franja junto; retira a franja avulsa)</label>' +
+        '</div></div>' +
+        '<p class="erro" data-erro></p>' +
+        '<div class="botoes"><button type="button" class="secundario" data-cancelar>Cancelar</button><button type="submit" data-salvar>SAVE ITEM</button></div></form>';
+      var form = dlg.querySelector('form'), erro = form.querySelector('[data-erro]');
+      var previa = form.querySelector('[data-previa]'), origemNova = null;
+
+      function mostrarPrevia(cv) {
+        var ctx = previa.getContext('2d');
+        ctx.clearRect(0, 0, QUADRO, QUADRO);
+        if (cv) ctx.drawImage(cv, 0, 0);
+      }
+      if (!novo) imagemAtual(i).then(mostrarPrevia, function () {
+        carregarImagem(enderecoImagem(i.imagem)).then(function (img) { if (img) previa.getContext('2d').drawImage(img, 0, 0, QUADRO, QUADRO); });
+      });
+      function ajustarFranja() { form.querySelector('[data-franja]').hidden = form.categoria.value !== 'HAIR'; }
+      ajustarFranja();
+      form.categoria.onchange = function () {
+        ajustarFranja();
+        if (!i.exclusivo && novo && !form.preco.dataset.mexido) form.preco.value = PRECO_BASE[form.categoria.value] * (form.premium.checked ? 2 : 1);
+      };
+      form.preco.oninput = function () { form.preco.dataset.mexido = '1'; };
+      // PREMIUM sugere o dobro do preço da categoria (e volta ao comum ao desmarcar), sempre editável.
+      form.premium.onchange = function () {
+        if (i.exclusivo) return;
+        var base = PRECO_BASE[form.categoria.value], atual = Number(form.preco.value);
+        if (form.premium.checked && (!atual || atual === base)) form.preco.value = base * 2;
+        if (!form.premium.checked && (!atual || atual === base * 2)) form.preco.value = base;
+      };
+      form.etiqueta_lista.onchange = function () { form.querySelector('[data-outra]').hidden = form.etiqueta_lista.value !== 'outra'; };
+      form.arquivo.onchange = function () {
+        erro.textContent = '';
+        origemNova = null;
+        if (!form.arquivo.files[0]) return;
+        lerArquivo(form.arquivo.files[0]).then(function (cv) { origemNova = cv; mostrarPrevia(cv); },
+          function (e) { erro.textContent = e.message; form.arquivo.value = ''; });
+      };
+      form.querySelector('[data-cancelar]').onclick = function () { dlg.close(); };
+
+      form.onsubmit = async function (e) {
+        e.preventDefault();
+        erro.textContent = '';
+        var categoria = form.categoria.value, cor = form.cor.value;
+        var franja = categoria === 'HAIR' && form.franja.checked;
+        var etiqueta = form.etiqueta_lista.value === 'outra' ? form.etiqueta_outra.value.trim() : form.etiqueta_lista.value;
+        var preco = Math.round(Number(form.preco.value));
+        if (!form.nome.value.trim()) { erro.textContent = 'Informe o nome do item.'; return; }
+        if (!i.exclusivo && !(preco >= 1)) { erro.textContent = 'Informe um preço de pelo menos 1 moeda.'; return; }
+        if (novo && !origemNova) { erro.textContent = 'Envie a imagem do item.'; return; }
+        if (form.etiqueta_lista.value === 'outra' && !etiqueta) { erro.textContent = 'Escreva a etiqueta ou escolha "Sem etiqueta".'; return; }
+        if (franja && cor === 'parcial') { erro.textContent = 'HAIR WITH BANGS funciona com COLOR fixa ou peça inteira.'; return; }
+        var botao = form.querySelector('[data-salvar]');
+        botao.disabled = true; botao.textContent = 'Salvando...';
+        try {
+          var dados = { id: novo ? null : i.id, nome: form.nome.value.trim(), categoria: categoria, preco: i.exclusivo ? null : preco,
+            premium: form.premium.checked, a_venda: i.exclusivo ? false : form.a_venda.checked, etiqueta: etiqueta || null,
+            cor: cor, topo: form.topo.checked, franja: franja,
+            imagem: i.imagem, imagem_fixa: i.imagem_fixa, imagem_frente: franja ? i.imagem_frente : null,
+            recorte: i.recorte, clarear: i.clarear };
+          // Imagem nova, ou mudança de COLOR ou de HAIR WITH BANGS: separa as partes de novo e envia os arquivos.
+          if (origemNova || cor !== i.cor || franja !== !!i.franja) {
+            var partes = processar(origemNova || await imagemAtual(i), cor, franja);
+            var nome = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+            dados.imagem = await enviar(partes.principal, nome);
+            dados.imagem_fixa = partes.fixa ? await enviar(partes.fixa, nome + '-fixo') : null;
+            dados.imagem_frente = partes.frente ? await enviar(partes.frente, nome + '-frente') : null;
+            dados.recorte = partes.recorte;
+            dados.clarear = partes.clarear;
+          }
+          var r = await sb.rpc('admin_salvar_item', { p: dados });
+          if (r.error) throw new Error(r.error.message);
+          categoriaAtiva = categoria;
+          dlg.close();
+          carregar();
+        } catch (falha) {
+          erro.textContent = falha.message || 'Não foi possível salvar o item.';
+        } finally {
+          botao.disabled = false; botao.textContent = 'SAVE ITEM';
+        }
+      };
+      dlg.showModal();
+    }
+
+    // Exclusão (decisão de Bel): sem compras nem uso em recompensa ou missão, o item é apagado;
+    // com uso, sai da loja e do painel, mas continua com quem já tem.
+    async function excluir(i) {
+      var aviso = compras[i.id]
+        ? 'Excluir "' + i.nome + '"? ' + compras[i.id] + ' aluno(s) já compraram: o item sai da loja e do painel, mas continua com quem comprou.'
+        : 'Excluir "' + i.nome + '" da loja?';
+      if (!confirm(aviso)) return;
+      var r = await sb.rpc('admin_excluir_item', { p_id: i.id });
+      if (r.error) { alert('Não foi possível excluir o item.'); return; }
+      if (r.data && r.data.modo === 'retirado' && !compras[i.id]) alert('O item está em uma recompensa ou missão: saiu da loja e do painel, mas não foi apagado.');
+      carregar();
+    }
+
+    (async function () {
+      var perfil = await exigirAdmin();
+      if (!perfil) return;
+      montarMenu('shop', perfil);
+      document.body.hidden = false;
+      document.getElementById('novo').onclick = function () { abrirItem(null); };
+      carregar();
+    })();
+  </script>
+</body>
+</html>

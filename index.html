@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SPEAK-A-BEL! - Entrar</title>
+  <script src="tela-cheia.js"></script>
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body class="tela-login">
+  <div class="mesa">
+  <!-- Login no centro do livro sem divisória (livro_semdivisoria), em cima da mesa. -->
+  <div class="livro livro-login">
+  <main class="cartao-login">
+    <h1>SPEAK-A-BEL!</h1>
+    <form id="form-login" novalidate>
+      <label for="login">Login</label>
+      <input id="login" name="login" type="text" autocomplete="username" autocapitalize="none" spellcheck="false">
+
+      <label for="pin">Senha</label>
+      <input id="pin" name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password">
+
+      <p id="erro" class="erro" role="alert"></p>
+      <button type="submit">Entrar</button>
+    </form>
+  </main>
+  </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="admin/supabase-config.js"></script>
+  <script src="supabase-aluno.js"></script>
+  <script>
+    // Login real: conta criada pela professora no painel (login + PIN de 6 dígitos).
+    // Ao abrir esta tela, encerra qualquer sessão anterior (outro aluno no mesmo computador).
+    var botao = document.querySelector('#form-login button');
+    sessionStorage.removeItem('login');
+    botao.disabled = true;
+    sbAluno.auth.signOut().finally(function () { botao.disabled = false; });
+
+    document.getElementById('form-login').addEventListener('submit', async function (evento) {
+      evento.preventDefault();
+      var login = document.getElementById('login').value.trim();
+      var pin = document.getElementById('pin').value;
+      var erro = document.getElementById('erro');
+      erro.textContent = '';
+
+      if (login === '') {
+        erro.textContent = 'Digite o seu login.';
+        return;
+      }
+      if (!/^[0-9]{6}$/.test(pin)) {
+        erro.textContent = 'A senha tem 6 números.';
+        return;
+      }
+
+      botao.disabled = true;
+      var r = await sbAluno.auth.signInWithPassword({ email: emailDoLogin(login), password: pin });
+      if (r.error) {
+        erro.textContent = /banned/i.test(r.error.message)
+          ? 'Esta conta está desativada. Fale com a professora.'
+          : 'Login ou senha incorretos.';
+        botao.disabled = false;
+        return;
+      }
+      var p = await sbAluno.from('perfis').select('username, papel, ativo').eq('id', r.data.user.id).maybeSingle();
+      if (!p.data || p.data.papel !== 'aluno' || !p.data.ativo) {
+        await sbAluno.auth.signOut();
+        erro.textContent = 'Esta conta não pode entrar aqui.';
+        botao.disabled = false;
+        return;
+      }
+      await sbAluno.rpc('registrar_acesso');
+      sessionStorage.setItem('login', p.data.username);
+      window.location.href = 'menu.html';
+    });
+  </script>
+</body>
+</html>

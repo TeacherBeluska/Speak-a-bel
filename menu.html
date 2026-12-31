@@ -48,10 +48,10 @@
     <img class="enfeite balanca" src="imagens/elementos/enfeites/abelha_folha1.webp" alt="" style="left: 66.56%; top: 71.67%; width: 6.11%; height: 11.95%; animation-delay: -3.0s;">
 
     <!-- Estruturas (ELEMENTOS VISUAIS), alinhadas ao desenho do livro, em % do livro (canto, largura e altura); saltam ao clicar. -->
-    <img class="estrutura" data-para="explore.html" src="imagens/elementos/menu_maquina_chiclete.webp" alt="" style="left: 61.34%; top: 22.62%; width: 8.92%; height: 26.85%;">
-    <img class="estrutura" data-para="avatar.html" src="imagens/elementos/menu_casinha.webp" alt="" style="left: 41.08%; top: 33.62%; width: 15.8%; height: 25.9%;">
-    <img class="estrutura" data-para="loja.html" src="imagens/elementos/menu_loja.webp" alt="" style="left: 40.96%; top: 13.11%; width: 11.34%; height: 15.96%;">
-    <img class="estrutura" data-para="multiplayer.html" src="imagens/elementos/menu_castelo.webp" alt="" style="left: 28.85%; top: 28.33%; width: 10.57%; height: 24.42%;">
+    <img class="estrutura" data-para="explore" src="imagens/elementos/menu_maquina_chiclete.webp" alt="" style="left: 61.34%; top: 22.62%; width: 8.92%; height: 26.85%;">
+    <img class="estrutura" data-para="avatar" src="imagens/elementos/menu_casinha.webp" alt="" style="left: 41.08%; top: 33.62%; width: 15.8%; height: 25.9%;">
+    <img class="estrutura" data-para="loja" src="imagens/elementos/menu_loja.webp" alt="" style="left: 40.96%; top: 13.11%; width: 11.34%; height: 15.96%;">
+    <img class="estrutura" data-para="multiplayer" src="imagens/elementos/menu_castelo.webp" alt="" style="left: 28.85%; top: 28.33%; width: 10.57%; height: 24.42%;">
 
     <!-- Abas da própria ilustração: áreas clicáveis transparentes (provisórias, até as novas ilustrações). -->
     <button id="aba-sair" class="aba" type="button" style="left: 94.3%; top: 14.6%;" aria-label="Sair e voltar à tela de login"></button>
@@ -96,13 +96,19 @@
     // Mapa e setas: a folha da direita vira e só depois a página troca. O X (botão) e o "Sair" não viram.
     var livro = document.querySelector('.livro');
     var semMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Estrutura ligada a um link do mapa. O Netlify publica os links sem ".html" ("explore.html" vira "/explore"),
+    // então a comparação usa só o nome da página.
+    function estruturaDe(link) {
+      var nome = link.getAttribute('href').split('/').pop().replace(/\.html$/, '');
+      return livro.querySelector('.estrutura[data-para="' + nome + '"]');
+    }
     livro.querySelectorAll('a[href]').forEach(function (link) {
       link.addEventListener('click', function (e) {
         if (semMovimento) return;
         e.preventDefault();
         if (livro.classList.contains('virando') || livro.querySelector('.estrutura.salta')) return;
         // Estrutura do mapa: salta primeiro (0,5 s) e depois a folha vira.
-        var estrutura = link.classList.contains('ponto') && livro.querySelector('.estrutura[data-para="' + link.getAttribute('href') + '"]');
+        var estrutura = link.classList.contains('ponto') && estruturaDe(link);
         if (estrutura) estrutura.classList.add('salta');
         setTimeout(function () {
           // Seta da esquerda: a folha da esquerda vira (data-virar="esq").
@@ -114,7 +120,7 @@
     });
     // Balanço leve da estrutura enquanto o mouse está sobre ela (sem animação com "reduzir movimento").
     if (!semMovimento) livro.querySelectorAll('.ponto').forEach(function (ponto) {
-      var estrutura = livro.querySelector('.estrutura[data-para="' + ponto.getAttribute('href') + '"]');
+      var estrutura = estruturaDe(ponto);
       if (!estrutura) return;
       ponto.addEventListener('mouseenter', function () { estrutura.classList.add('balanca'); });
       ponto.addEventListener('mouseleave', function () { estrutura.classList.remove('balanca'); });

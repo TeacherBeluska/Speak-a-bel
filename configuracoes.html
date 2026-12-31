@@ -6,6 +6,7 @@
   <title>SPEAK-A-BEL! - Configurações</title>
   <script src="tela-cheia.js"></script>
   <link rel="stylesheet" href="estilo.css">
+  <link rel="stylesheet" href="mensagens.css">
   <script>
     // Sem login, volta para a tela de entrada.
     if (!sessionStorage.getItem('login')) { window.location.replace('index.html'); }
@@ -22,5 +23,9 @@
   </main>
   </div>
   </div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="admin/supabase-config.js"></script>
+  <script src="supabase-aluno.js"></script>
+  <script src="mensagens.js"></script>
 </body>
 </html>

@@ -12,6 +12,7 @@ if (!sessionStorage.getItem('login')) { window.location.replace('index.html'); }
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="mensagens.css">
 <link rel="stylesheet" href="presentes.css">
 <link rel="stylesheet" href="whack-a-mole.css">
 <style>
@@ -830,5 +831,6 @@ sbAluno.rpc('meu_progresso').then(async r=>{
 }).catch(e=>{console.warn('Progresso:',e);put('','<div class="msg">Não foi possível carregar o seu progresso. Verifique a internet e tente de novo.</div>')});
 }
 </script>
+<script src="mensagens.js"></script>
 </body>
 </html>

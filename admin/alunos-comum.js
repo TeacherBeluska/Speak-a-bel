@@ -39,6 +39,7 @@ var ListaAlunos = (function () {
             '<button type="button" data-acao="editar" data-id="' + a.id + '">Editar</button>' +
             '<button type="button" data-acao="pin" data-id="' + a.id + '">Senha</button>' +
             '<button type="button" data-acao="ativo" data-id="' + a.id + '">' + (a.ativo ? 'Desativar' : 'Reativar') + '</button>' +
+            (a.ativo ? '' : '<button type="button" class="perigo" data-acao="excluir" data-id="' + a.id + '">Excluir definitivamente</button>') +
           '</td></tr>';
       }).join('') + '</tbody></table></div>';
 
@@ -48,6 +49,7 @@ var ListaAlunos = (function () {
         if (b.dataset.acao === 'editar') abrirFormulario(aluno);
         if (b.dataset.acao === 'pin') abrirPin(aluno);
         if (b.dataset.acao === 'ativo') alternarAtivo(aluno);
+        if (b.dataset.acao === 'excluir') abrirExclusao(aluno);
       });
     });
   }
@@ -107,6 +109,30 @@ var ListaAlunos = (function () {
       await atualizar();
       if (opcoes.aoMudar) opcoes.aoMudar();
     } catch (e) { alert(e.message); }
+  }
+
+  // Só aparece em conta desativada. O banco confere de novo a conta e o username e apaga tudo de uma vez.
+  function abrirExclusao(aluno) {
+    var dlg = document.getElementById('dlg-aluno');
+    dlg.innerHTML = '<form method="dialog" class="formulario">' +
+      '<h2>Excluir ' + esc(aluno.nome) + ' definitivamente?</h2>' +
+      '<p>A conta e todo o histórico serão apagados: partidas, pontos, moedas, itens, avatar, missões e mensagens. As partidas 1VS1 somem também para os colegas, com os pontos delas. <b>Não é possível desfazer.</b></p>' +
+      '<label>Para confirmar, digite o username: ' + esc(aluno.username) + '<input name="username" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>' +
+      '<p class="erro" data-erro></p>' +
+      '<div class="botoes"><button type="button" class="secundario" data-cancelar>Cancelar</button><button type="submit" class="perigo" disabled>Excluir definitivamente</button></div></form>';
+    var form = dlg.querySelector('form'), botao = form.querySelector('button[type=submit]');
+    dlg.querySelector('[data-cancelar]').onclick = function () { dlg.close(); };
+    form.username.oninput = function () { botao.disabled = form.username.value.trim() !== aluno.username; };
+    form.onsubmit = async function (e) {
+      e.preventDefault();
+      botao.disabled = true;
+      var r = await sb.rpc('admin_excluir_aluno', { p_id: aluno.id, p_username: form.username.value.trim() });
+      if (r.error) { form.querySelector('[data-erro]').textContent = 'Não foi possível excluir: ' + r.error.message; botao.disabled = false; return; }
+      dlg.close();
+      await atualizar();
+      if (opcoes.aoMudar) opcoes.aoMudar();
+    };
+    dlg.showModal();
   }
 
   async function enviar(form, dados, dlg) {

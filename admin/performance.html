@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>SPEAK-A-BEL! - Performance</title>
+  <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="../mensagens.css">
+  <link rel="stylesheet" href="performance.css">
+</head>
+<body class="painel" hidden>
+  <nav id="menu-lateral" class="menu-lateral"></nav>
+  <main class="conteudo">
+    <div class="cabecalho"><h1>Performance</h1><span class="nota atualizado" id="atualizado"></span></div>
+    <div class="abas" role="tablist">
+      <button type="button" class="aba atual" role="tab" aria-selected="true" data-aba="turma">Class Performance</button>
+      <button type="button" class="aba" role="tab" aria-selected="false" data-aba="aluno">Individual Performance</button>
+    </div>
+    <div class="linha-ferramentas filtros">
+      <label class="filtro">Turma <select id="turma"></select></label>
+      <label class="filtro" id="campo-aluno" hidden>Aluno <select id="aluno"></select></label>
+      <div class="segmentos" role="group" aria-label="Período">
+        <button type="button" data-modo="week" aria-pressed="true">Weekly</button>
+        <button type="button" data-modo="month" aria-pressed="false">Monthly</button>
+        <button type="button" data-modo="custom" aria-pressed="false">Custom period</button>
+      </div>
+      <label class="filtro" id="campo-quantos"><select id="quantos" aria-label="Quantidade de períodos"></select></label>
+      <span class="filtro" id="campo-datas" hidden>
+        <label>De <input type="date" id="de"></label> <label>até <input type="date" id="ate"></label>
+      </span>
+    </div>
+    <p class="erro" id="erro" role="alert"></p>
+    <div id="relatorio" aria-live="off"></div>
+  </main>
+  <dialog id="dlg"></dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="admin-comum.js"></script>
+  <script src="graficos.js"></script>
+  <script src="../mensagens.js"></script>
+  <script src="performance.js"></script>
+</body>
+</html>

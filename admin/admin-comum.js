@@ -6,7 +6,7 @@ var SECOES = [
   { id: 'classes', rotulo: 'Classes', pagina: 'turmas.html' },
   { id: 'students', rotulo: 'Students', pagina: 'alunos.html' },
   { id: 'shop', rotulo: 'Shop', pagina: 'loja.html' },
-  { id: 'performance', rotulo: 'Performance', pagina: null },
+  { id: 'performance', rotulo: 'Performance', pagina: 'performance.html' },
   { id: 'leaderboard', rotulo: 'Leaderboard', pagina: null },
   { id: 'content', rotulo: 'Content Management', pagina: 'conteudo.html' },
   { id: 'settings', rotulo: 'Settings', pagina: null }

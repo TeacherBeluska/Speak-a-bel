@@ -48,6 +48,17 @@
         <div class="botoes"><button type="submit">Salvar moedas</button></div>
       </form>
     </section>
+    <!-- Aparece com o jogo Whack-a-Mole escolhido. Uma configuração só, para todos os anos e níveis. -->
+    <section class="bloco" id="bloco-mole" hidden>
+      <h2>Whack-a-Mole</h2>
+      <form id="form-mole" class="formulario">
+        <p class="nota">Vale para todos os anos e níveis, nas próximas partidas. Pontos = pontuação máxima × acertos ÷ meta, menos a penalidade em pontos: neste jogo,
+          os pesos e tempos do quadro Pontos não são usados. Moedas: só pelos barris, no máximo 3 de cada tipo por partida.</p>
+        <div class="campos-regras" id="campos-mole"></div>
+        <p class="erro" data-erro></p>
+        <div class="botoes"><button type="submit">Salvar Whack-a-Mole</button></div>
+      </form>
+    </section>
     <section class="bloco">
       <div class="cabecalho"><h2>Itens de recompensa</h2><button id="nova" type="button" class="principal">Add reward</button></div>
       <div id="lista"></div>
@@ -72,6 +83,17 @@
       ['conclusao_lenta_s', 'Jogo lento: sem bônus a partir de', .1, 3600, .1, 'segundos por questão']
     ];
     var CAMPOS_MOEDAS = [['moedas_acerto', 'Moedas por resposta certa', 0, 100, 1, 'moedas']];
+    // Mesmos limites da tabela mole_config.
+    var CAMPOS_MOLE = [
+      ['duracao_s', 'Duração da partida', 20, 180, 'segundos'],
+      ['meta_acertos', 'Acertos para a pontuação máxima', 5, 40, 'acertos'],
+      ['penalidade_pontos', 'Pontos descontados por erro', 1, 50, 'só na penalidade em pontos'],
+      ['penalidade_s', 'Tempo descontado por erro', 1, 30, 'segundos; só na penalidade em tempo'],
+      ['vidas', 'Vidas por partida', 1, 10, 'só na penalidade em vidas'],
+      ['chance_bonus', 'Chance de aparecer um barril', 0, 25, '% das toupeiras'],
+      ['bonus_moedas', 'Moedas por barril', 0, 50, 'moedas (0 = sem barril de moedas)'],
+      ['bonus_tempo_s', 'Tempo extra por barril', 1, 30, 'segundos']
+    ];
     // Preenchidos juntos ou deixados vazios juntos (mesma regra do banco).
     var GRUPOS = [['pontos_precisao', 'pontos_resposta', 'pontos_conclusao'], ['resposta_rapida_s', 'resposta_lenta_s'], ['conclusao_rapida_s', 'conclusao_lenta_s']];
 
@@ -167,6 +189,36 @@
       botao.disabled = true;
       // Só as colunas deste formulário são gravadas; as do outro não mudam.
       var r = await sb.from('pontuacao_regras').upsert(dados, { onConflict: 'serie,nivel_id,jogo_id' });
+      botao.disabled = false;
+      if (r.error) { erro.textContent = 'Não foi possível salvar.'; return; }
+      botao.textContent = 'Salvo!';
+      setTimeout(function () { botao.textContent = texto; }, 1500);
+    }
+
+    // ---------- Whack-a-Mole ----------
+    var formMole = document.getElementById('form-mole');
+    async function mostrarMole() {
+      var mole = selJogo.value === 'mole';
+      document.getElementById('bloco-mole').hidden = !mole;
+      if (!mole) return;
+      var erro = formMole.querySelector('[data-erro]');
+      erro.textContent = '';
+      var r = await sb.from('mole_config').select('*').single();
+      if (r.error) { erro.textContent = 'Não foi possível carregar a configuração.'; return; }
+      document.getElementById('campos-mole').innerHTML = '<label>Penalidade por toupeira errada<select name="penalidade">' +
+        opcoes([['pontos', 'Descontar pontos da partida'], ['tempo', 'Descontar tempo'], ['vida', 'Perder uma vida']], '', r.data.penalidade) + '</select></label>' +
+        CAMPOS_MOLE.map(function (c) {
+          return '<label>' + c[1] + '<input type="number" required name="' + c[0] + '" min="' + c[2] + '" max="' + c[3] + '" step="1" value="' + r.data[c[0]] + '"><small>' + c[4] + '</small></label>';
+        }).join('');
+    }
+    async function salvarMole(e) {
+      e.preventDefault();
+      var dados = { penalidade: formMole.penalidade.value, atualizado_em: new Date().toISOString() }, erro = formMole.querySelector('[data-erro]');
+      CAMPOS_MOLE.forEach(function (c) { dados[c[0]] = Number(formMole[c[0]].value); });
+      erro.textContent = '';
+      var botao = formMole.querySelector('[type=submit]'), texto = botao.textContent;
+      botao.disabled = true;
+      var r = await sb.from('mole_config').update(dados).eq('id', true);
       botao.disabled = false;
       if (r.error) { erro.textContent = 'Não foi possível salvar.'; return; }
       botao.textContent = 'Salvo!';
@@ -269,7 +321,8 @@
       jogos = r.data || [];
       selJogo.innerHTML = opcoes(opcoesJogo(), 'Todos os jogos');
       selNivel.onchange = function () { carregarRegras(); listar(); };
-      selJogo.onchange = carregarRegras;
+      selJogo.onchange = function () { carregarRegras(); mostrarMole(); };
+      formMole.onsubmit = salvarMole;
       formPontos.oninput = exemplo;
       formPontos.onsubmit = function (e) { e.preventDefault(); salvarRegras(formPontos, CAMPOS_PONTOS); };
       formMoedas.onsubmit = function (e) { e.preventDefault(); salvarRegras(formMoedas, CAMPOS_MOEDAS); };

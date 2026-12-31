@@ -98,7 +98,8 @@
 
     // ---------- LEVEL INFORMATION ----------
     function abaInfo() {
-      painel.innerHTML = '<div class="grade-info"><div class="bloco formulario">' +
+      painel.innerHTML = (nivel.numero === 10 ? '<p class="nota-topo"><b>REVIEW LEVEL:</b> os alunos veem neste nível o conteúdo publicado dos níveis 1 a 9, sem página de vocabulário. ' +
+        'Não é preciso publicar; palavras e frases cadastradas aqui não aparecem para eles.</p>' : '') + '<div class="grade-info"><div class="bloco formulario">' +
         '<label>Nome do nível<input data-campo="titulo" maxlength="80" value="' + esc(D.titulo) + '"><small>Só aparece no painel; para os alunos o nível continua "LEVEL ' + nivel.numero + '".</small></label>' +
         '<label>Descrição<textarea data-campo="descricao" maxlength="500" rows="3">' + esc(D.descricao) + '</textarea></label>' +
         '<label>Aproveitamento mínimo para concluir o nível (%)<input data-campo="aproveitamento_minimo" type="number" min="0" max="100" step="1" value="' + D.aproveitamento_minimo + '">' +
@@ -307,8 +308,10 @@
 
     // ---------- GAMES (próxima etapa) e REWARDS AND SCORING ----------
     function abaJogos() {
-      painel.innerHTML = '<div class="bloco"><h2>Jogos do nível</h2><p>Hoje os ' + jogos.length + ' jogos entram no sorteio da máquina de chiclete deste nível; cada aluno recebe 3 jogos diferentes. ' +
-        'Todos usam as palavras e frases deste nível.</p><ul class="lista-jogos">' + jogos.map(function (j) { return '<li>' + esc(j.nome) + '</li>'; }).join('') + '</ul>' +
+      // O WHACK-A-MOLE entra a partir do nível 10, em que é obrigatório (registrar_sorteio).
+      var doNivel = jogos.filter(function (j) { return j.id !== 'mole' || nivel.numero >= 10; });
+      painel.innerHTML = '<div class="bloco"><h2>Jogos do nível</h2><p>Hoje os ' + doNivel.length + ' jogos entram no sorteio da máquina de chiclete deste nível; cada aluno recebe 3 jogos diferentes' + (nivel.numero === 10 ? ', e o Whack-a-Mole sai para todos' : '') + '. ' +
+        'Todos usam as palavras e frases deste nível.</p><ul class="lista-jogos">' + doNivel.map(function (j) { return '<li>' + esc(j.nome) + '</li>'; }).join('') + '</ul>' +
         '<p class="nota">Etapa 2 do Content Management: escolher quais jogos entram no sorteio deste nível e ajustar as configurações de cada jogo (nome, instruções, quantidade de questões, tempo, tentativas, palavras e frases usadas, questões exclusivas).</p></div>';
     }
     function abaRecompensas() {

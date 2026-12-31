@@ -13,6 +13,7 @@ if (!sessionStorage.getItem('login')) { window.location.replace('index.html'); }
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="estilo.css">
 <link rel="stylesheet" href="presentes.css">
+<link rel="stylesheet" href="whack-a-mole.css">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff4d6,#1b1a2e);--card:light-dark(#ffffff,#2a2944);--ink:light-dark(#22223b,#f4f1ff);--muted:light-dark(#6b6b85,#b9b6d3);--main:#3a6df0;--ok:#1fae55;--bad:#e5384f;--star:#ffbe0b;--line:light-dark(#e8dcc0,#3d3b5c)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -112,6 +113,7 @@ button{font:inherit;color:inherit}
 <script src="avatar-itens.js"></script>
 <script src="avatar-desenho.js"></script>
 <script src="presentes.js"></script>
+<script src="whack-a-mole.js"></script>
 
 <style>
 .hero{text-align:center;padding:10px 0}
@@ -204,8 +206,9 @@ img.pic{border-radius:18px;object-fit:contain}
 const urlImg=i=>i.o==='storage'?`${SUPABASE_URL}/storage/v1/object/public/conteudo/${i.c}`:i.c;
 const imgTag=(i,cena)=>sz=>i?`<img class="pic${cena?' scene':''}" src="${urlImg(i)}" alt="" width="${cena?Math.round(sz*1.3):sz}" height="${sz}">`:'';
 let ITEMS=[],FRASES=[],MOEDA=1,MOEDAS={};
+const item=p=>({id:p.id,w:p.w,k:p.k,cat:p.cat||'',img:imgTag(p.img,false)});
 function carregarConteudo(ct){
- ITEMS=(ct.palavras||[]).map(p=>({id:p.id,w:p.w,k:p.k,cat:p.cat||'',img:imgTag(p.img,false)}));
+ ITEMS=(ct.palavras||[]).map(item);
  FRASES=(ct.frases||[]).map(f=>{
   const q={s:f.s,scene:imgTag(f.img,true),gaps:(f.lacunas||[]).map(l=>({word:l.palavra,pool:l.alternativas||[]})),falsas:f.falsas||[]};
   /* Frase falsa do True or False: uma das cadastradas; sem nenhuma, outra frase do nível */
@@ -292,8 +295,13 @@ const GAMES=[
  {id:'search',name:'Word Search',how:'Encontre as palavras: arraste o dedo ou o mouse sobre a palavra, ou toque letra por letra.',icon:ic(R(10,10,100,100,'#2dc653')+T(36,46,'R',24,'#fff')+T(60,46,'E',24,'#fff')+T(84,46,'D',24,'#fff')+T(36,76,'P',24,'#fff')+T(60,76,'X',24,'#fff')+T(84,76,'K',24,'#fff')+T(36,104,'A',24,'#fff')+T(60,104,'Z',24,'#fff')+T(84,104,'O',24,'#fff')),run:gSearch},
  {id:'tf',name:'True or False',how:'Olhe a imagem, ouça a frase e diga se é verdade.',icon:ic(R(6,30,52,60,'#2dc653')+R(62,30,52,60,'#e63946')+T(32,74,'T',40,'#fff')+T(88,74,'F',40,'#fff')),run:gTF},
  {id:'order',name:'Order the Sentence',how:'Clique nas palavras na ordem certa.',icon:ic(R(6,42,52,36,'#ff70a6')+R(62,42,52,36,'#ffd84a')+T(32,68,"It's",22)+T(88,68,'red.',22)),run:gOrder},
- {id:'simon',name:'Memory Sequence',how:'Observe a sequência de imagens e repita na mesma ordem.',icon:ic(C(36,36,22,'#e63946')+C(84,36,22,'#1e6fff')+C(36,84,22,'#ffd60a')+C(84,84,22,'#2dc653')),run:gSimon}
+ {id:'simon',name:'Memory Sequence',how:'Observe a sequência de imagens e repita na mesma ordem.',icon:ic(C(36,36,22,'#e63946')+C(84,36,22,'#1e6fff')+C(36,84,22,'#ffd60a')+C(84,84,22,'#2dc653')),run:gSimon},
+ {id:'mole',name:'Whack-a-Mole',how:'Acerte só as toupeiras que combinam com a placa!',icon:ic('<image href="imagens/mole/toupeira2.webp" x="-14" y="-26" width="148" height="148"/>'),run:gMole}
 ];
+/* Bolinhas da máquina: o WHACK-A-MOLE (sempre o último de GAMES) entra a partir do nível 10, em que é obrigatório */
+const NIVEL_REVISAO=10,REVISAO=NIVEL===NIVEL_REVISAO;
+const MAQUINA=GAMES.filter(g=>g.id!=='mole'||NIVEL>=NIVEL_REVISAO);
+let MOLE=null; /* configuração do WHACK-A-MOLE e palavras dos níveis anteriores (mole_dados) */
 const G=id=>GAMES.find(g=>g.id===id);
 
 /* ---------- Telas ---------- */
@@ -365,7 +373,8 @@ function home(){
  const nav='';
  const bindNav=()=>app.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>irPara('niveis.html?nivel='+b.dataset.l));
  /* Antes do sorteio: página do vocabulário do nível; o OK leva à máquina de chiclete */
- if(showVocab||(!st.drawn&&!vocabOk.has(n))){
+ /* Nível 10 (REVIEW LEVEL): sem página de vocabulário, direto para a máquina */
+ if(showVocab||(!st.drawn&&!vocabOk.has(n)&&!REVISAO)){
   putW(`${nav}<section class="hero"><h2>LEVEL ${n}</h2><p class="how">Vocabulary: toque no som para ouvir cada palavra.</p></section>
   <ul class="vocab">${ITEMS.map(c=>`<li>${pic(c,48)}<b>${c.w}</b>${spk(c.w)}</li>`).join('')}</ul>
   <div class="row"><button class="btn big" id="ok">OK</button></div>`);
@@ -374,7 +383,7 @@ function home(){
   return;
  }
  if(!st.drawn){
-  put(`${nav}<section class="hero"><h2>LEVEL ${n}</h2></section>${gumHtml()}`,
+  put(`${nav}<section class="hero"><h2>LEVEL ${n}</h2>${REVISAO?'<p class="how">REVIEW LEVEL</p>':''}</section>${gumHtml()}`,
   `<section class="hero"><p class="how">Aperte o botão para sortear os seus 3 jogos!</p>
   <div class="slots">${[0,1,2].map(i=>`<div class="slot" id="s${i}">?</div>`).join('')}</div>
   <button class="btn big" id="draw">SORTEAR</button></section>`);
@@ -384,27 +393,29 @@ function home(){
  }
  const stars=st.drawn.map(id=>starsOf(st.best[id]));
  const ok=st.drawn.map(id=>(st.best[id]??-1)*100>=S.minimo),win=ok.every(Boolean),prox=vizinho(1),m=prox?prox.numero:n+1,next=prox&&prox.publicado;
- put(`${nav}<section class="hero"><h2>LEVEL ${n}</h2><button class="btn sec" id="voc">Vocabulary</button></section>
+ put(`${nav}<section class="hero"><h2>LEVEL ${n}</h2>${REVISAO?'<p class="how">REVIEW LEVEL</p>':'<button class="btn sec" id="voc">Vocabulary</button>'}</section>
  ${win?`<div class="msg win">Parabéns! Você desbloqueou o LEVEL ${m}!</div>`:`<div class="msg">Jogue de novo os jogos marcados para desbloquear o LEVEL ${m}.</div>`}
  <div class="cards">${next&&win?`<div class="gcard" tabindex="0" role="button" data-l="${m}"><h3>LEVEL ${m}</h3><p class="how">Clique para jogar!</p></div>`:`<div class="gcard lock" style="cursor:default"><h3>LEVEL ${m}</h3><p class="how">${next?'Bloqueado':'Em breve'}</p></div>`}</div>`,
  `<div class="cards">${st.drawn.map((id,i)=>`<div class="gcard" tabindex="0" role="button" data-g="${id}">${G(id).icon}<h3>${G(id).name}</h3>${starHtml(stars[i])}${ok[i]?'':'<p class="how">Jogue de novo!</p>'}</div>`).join('')}</div>`);
  app.querySelectorAll('[data-g]').forEach(el=>{el.onclick=()=>turn(()=>play(el.dataset.g));el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();turn(()=>play(el.dataset.g))}}});
  bindNav();
- document.getElementById('voc').onclick=()=>{showVocab=true;turn(home)};
+ if(!REVISAO)document.getElementById('voc').onclick=()=>{showVocab=true;turn(home)};
  fimPartida.then(()=>Presentes.mostrar(n,naTelaDoNivel));
 }
 
-/* Máquina de chiclete: 10 bolinhas (uma por jogo) se agitam no vidro; 3 saem pela portinha */
-const BCOL=['#3a6df0','#ffbe0b','#e63946','#2dc653','#8338ec','#ff8c1a','#ff70a6','#1e9ed6','#8b5a2b','#14b8a6'];
+/* Máquina de chiclete: uma bolinha por jogo se agitam no vidro; 3 saem pela portinha */
+const BCOL=['#3a6df0','#ffbe0b','#e63946','#2dc653','#8338ec','#ff8c1a','#ff70a6','#1e9ed6','#8b5a2b','#14b8a6','#6a994e'];
 const GC={x:150,y:140},GR=118,BR=24,TRAY=[[90,460],[150,460],[210,460]];
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const ballSvg=i=>`<circle r="${BR}" fill="${BCOL[i]}" stroke="#22223b" stroke-width="2.5"/><circle r="17" fill="#fff"/>${GAMES[i].icon.replace('<svg ','<svg x="-13" y="-13" width="26" height="26" ')}<ellipse cx="-9" cy="-12" rx="6" ry="3.5" fill="#fff" opacity=".65"/>`;
+/* No nível 10, a bolinha do WHACK-A-MOLE é dourada */
+const dourada=i=>REVISAO&&GAMES[i].id==='mole';
+const ballSvg=i=>`<circle r="${BR}" fill="${dourada(i)?'url(#ouro)':BCOL[i]}" stroke="${dourada(i)?'#8a5a00':'#22223b'}" stroke-width="2.5"/><circle r="17" fill="${dourada(i)?'#fff3b8':'#fff'}"/>${GAMES[i].icon.replace('<svg ','<svg x="-13" y="-13" width="26" height="26" ')}<ellipse cx="-9" cy="-12" rx="6" ry="3.5" fill="#fff" opacity=".65"/>`;
 function gumHtml(){
  return `<div class="gumbox"><svg viewBox="0 0 300 490" role="img" aria-label="Máquina de sorteio dos jogos">
- <defs><clipPath id="glass"><circle cx="${GC.x}" cy="${GC.y}" r="${GR}"/></clipPath><clipPath id="door"><rect x="118" y="326" width="64" height="62" rx="10"/></clipPath></defs>
+ <defs><radialGradient id="ouro" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff6b0"/><stop offset=".45" stop-color="#ffc91f"/><stop offset="1" stop-color="#b97a00"/></radialGradient><clipPath id="glass"><circle cx="${GC.x}" cy="${GC.y}" r="${GR}"/></clipPath><clipPath id="door"><rect x="118" y="326" width="64" height="62" rx="10"/></clipPath></defs>
  <rect x="126" y="6" width="48" height="20" rx="7" fill="#d62839" stroke="#22223b" stroke-width="4"/>
  <circle cx="${GC.x}" cy="${GC.y}" r="${GR+4}" fill="#dff3ff" stroke="#22223b" stroke-width="4"/>
- <g clip-path="url(#glass)" id="gb">${GAMES.map((g,i)=>`<g id="b${i}">${ballSvg(i)}</g>`).join('')}</g>
+ <g clip-path="url(#glass)" id="gb">${MAQUINA.map((g,i)=>`<g id="b${i}"${dourada(i)?' class="bolinha-dourada"':''}>${ballSvg(i)}</g>`).join('')}</g>
  <path d="M70 120a80 80 0 0 1 50-62" stroke="#fff" stroke-width="10" fill="none" stroke-linecap="round" opacity=".75"/>
  <path d="M70 250h160l22 160H48z" fill="#e63946" stroke="#22223b" stroke-width="4" stroke-linejoin="round"/>
  <g id="knob"><circle cx="150" cy="290" r="19" fill="#ffd60a" stroke="#22223b" stroke-width="4"/><rect x="138" y="286" width="24" height="8" rx="3" fill="#22223b"/></g>
@@ -415,7 +426,7 @@ function gumHtml(){
 }
 let gum=null;
 function initGum(){
- const balls=GAMES.map((g,i)=>({i,x:GC.x+(Math.random()-.5)*150,y:GC.y+Math.random()*80-20,vx:0,vy:0,out:false,el:document.getElementById('b'+i)}));
+ const balls=MAQUINA.map((g,i)=>({i,x:GC.x+(Math.random()-.5)*150,y:GC.y+Math.random()*80-20,vx:0,vy:0,out:false,el:document.getElementById('b'+i)}));
  gum={balls,shake:false};
  for(let n=0;n<400;n++)physics(false);
  renderBalls();
@@ -448,7 +459,7 @@ const tween=(b,x,y,ms)=>new Promise(res=>{const x0=b.x,y0=b.y,t0=performance.now
 const wait=ms=>new Promise(r=>later(r,RM?1:ms));
 async function draw(){
  document.getElementById('draw').disabled=true;ac();
- const r=await sbAluno.rpc('registrar_sorteio',{p_nivel:S.cur,p_jogos:sample(3,GAMES).map(g=>g.id)});
+ const r=await sbAluno.rpc('registrar_sorteio',{p_nivel:S.cur,p_jogos:REVISAO?[...sample(2,GAMES.filter(g=>g.id!=='mole')).map(g=>g.id),'mole']:sample(3,MAQUINA).map(g=>g.id)});
  if(r.error||!Array.isArray(r.data)){console.warn('Sorteio:',r.error);
   document.querySelector('.hero .how').textContent='Não foi possível sortear. Verifique a internet e tente de novo.';
   document.getElementById('draw').disabled=false;return}
@@ -475,9 +486,25 @@ async function draw(){
   const s=document.getElementById('s'+n);s.textContent=G(pick[n]).name;s.classList.add('on');
   await wait(500);
  }
- await wait(1400);alive=false;
+ await wait(1400);
+ if(REVISAO&&document.body.contains(svg))await jogoNovo();
+ alive=false;
  if(!document.body.contains(svg))return;
  L().drawn=pick;turn(home);
+}
+/* Desbloqueio do WHACK-A-MOLE: só depois do sorteio do nível 10, que acontece uma única vez por aluno */
+function jogoNovo(){
+ return new Promise(ok=>{
+  const f=document.createElement('div');f.className='fundo-janela';
+  f.innerHTML=`<div class="janela janela-presente janela-jogo-novo" role="dialog" aria-modal="true" aria-labelledby="novo-titulo">
+   <h2 id="novo-titulo">NEW GAME AVAILABLE!</h2><img src="imagens/mole/toupeira2.webp" alt=""><p>WHACK-A-MOLE</p>
+   <div class="janela-botoes"><button class="opcao opcao-sair" type="button">LET'S PLAY!</button></div></div>`;
+  document.body.appendChild(f);fanfare();
+  const jan=f.firstElementChild;
+  for(let k=0;k<30;k++){const c=document.createElement('i'),a=Math.random()*6.28,d=140+Math.random()*180;c.className='confete'+(k%3?'':' estrela');
+   c.style.cssText=`background:${BCOL[k%BCOL.length]};--x:${Math.cos(a)*d}px;--y:${Math.sin(a)*d}px;--g:${Math.random()*720}deg`;jan.appendChild(c)}
+  const b=f.querySelector('button');b.onclick=()=>{f.remove();ok()};b.focus();
+ });
 }
 
 function play(id){
@@ -485,10 +512,11 @@ function play(id){
  const g=G(id);MOEDA=MOEDAS[id]??1;Registro.iniciar(S.cur,id);
  putW(`<div class="top"><h2>${g.name}</h2><p class="how">${g.how}</p><button class="btn sec" id="back">Voltar</button></div><div class="stage" id="g"></div>`);
  document.getElementById('back').onclick=()=>turn(home);
- g.run(document.getElementById('g'),(f,errs)=>turn(()=>result(id,f,errs)));
+ g.run(document.getElementById('g'),(f,errs,resumo)=>turn(()=>result(id,f,errs,resumo)));
 }
 
-function result(id,f,errs){
+/* resumo: só o WHACK-A-MOLE envia (acertos, erros, moedas extras e tempo extra) */
+function result(id,f,errs,resumo){
  clearTimers();scrollTo(0,0);fimPartida=Registro.concluir();app.classList.add('nav-off');emJogo=false;
  const B=L().best;
  B[id]=Math.max(B[id]??0,f);
@@ -501,6 +529,7 @@ function result(id,f,errs){
  putW(`<div class="stage res ${errs.length?'':'solo'}"><div><h2>${txt}</h2>${starHtml(n)}
  ${best>n?`<p class="how">Suas melhores estrelas neste jogo continuam guardadas:</p>${starHtml(best)}`:''}
  <div class="ganhos" id="ganhos" aria-live="polite"></div>
+ ${resumo?`<ul class="mole-resumo"><li>Correct answers <b>${resumo.certas}</b></li><li>Wrong answers <b>${resumo.erros}</b></li><li>Extra coins <b>+${resumo.moedas}</b></li><li>Extra time <b>+${resumo.tempo} s</b></li></ul>`:''}
  <div class="row"><button class="btn" id="again">Jogar de novo</button><button class="btn sec" id="home">Voltar aos jogos</button></div></div>
  ${errs.length?`<div><div class="review"><h3>Vamos revisar:</h3>${errs.map(e=>`<div class="rv"><span class="x">✗</span>${e.q}<span class="ok">→</span>${e.a}${spk(e.say)}</div>`).join('')}</div></div>`:''}</div>`);
  /* Pontos e moedas desta partida: calculados pelo banco (concluir_partida). O presente é surpresa: só aparece na tela do nível */
@@ -774,18 +803,26 @@ function gSimon(el,done){
  round();
 }
 
+/* ---------- Whack-a-Mole (whack-a-mole.js) ---------- */
+function gMole(el,done){WhackAMole.jogar(el,done,ITEMS,MOLE,{shuffle,later,every,speak,ding,buzz,tone,pic:c=>pic(c,60)})}
+
 if('speechSynthesis' in window)speechSynthesis.getVoices();
 /* Progresso do aluno e conteúdo publicado do nível (qualquer série). A partida registra a versão do conteúdo usada. */
 sbAluno.rpc('meu_progresso').then(async r=>{
  if(r.error)throw r.error;
+ /* O nível de revisão (10) usa o conteúdo dos anteriores: abre sem publicação própria */
+ (r.data.niveis||[]).forEach(x=>{if(x.revisao)x.publicado=true});
  const nv=(r.data.niveis||[]).find(x=>x.numero===NIVEL);
  if(!nv||!nv.desbloqueado||!nv.publicado){location.replace('explore.html');return}
- const [c,m]=await Promise.all([sbAluno.rpc('conteudo_nivel',{p_nivel:NIVEL}),
-  sbAluno.rpc('moedas_do_nivel',{p_serie:r.data.serie,p_nivel:NIVEL})]);
+ const [c,m,w]=await Promise.all([sbAluno.rpc('conteudo_nivel',{p_nivel:NIVEL}),
+  sbAluno.rpc('moedas_do_nivel',{p_serie:r.data.serie,p_nivel:NIVEL}),
+  NIVEL>=NIVEL_REVISAO?sbAluno.rpc('mole_dados',{p_nivel:NIVEL}):{}]);
  if(c.error)throw c.error;
+ if(w.error)throw w.error;
  if(!c.data){location.replace('explore.html');return}
  carregarConteudo(c.data.conteudo);Registro.configurar(r.data.serie,c.data.versao_id);
  MOEDAS=m.data||{};
+ if(w.data)MOLE={...w.data,anteriores:w.data.anteriores.map(item)};
  NIVEIS=r.data.niveis||[];S.minimo=+nv.minimo;
  const best={};Object.entries(nv.melhores||{}).forEach(([k,v])=>{if(v!=null)best[k]=v/100});
  S.lv[NIVEL]={drawn:nv.jogos,best};

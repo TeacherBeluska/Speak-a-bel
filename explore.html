@@ -134,7 +134,7 @@
               irPara('niveis.html?nivel=' + numero);
             }
           };
-        })(i, aberto, !!nv.publicado));
+        })(i, aberto, !!(nv.publicado || nv.revisao))); // revisao: nível 10, com o conteúdo dos anteriores
         grade.appendChild(bt);
       });
     }

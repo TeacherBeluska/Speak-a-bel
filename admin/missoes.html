@@ -11,6 +11,8 @@
     .tabela td.livre { white-space: normal; min-width: 190px; }
     .miniatura-escolha:has(:checked) { border-color: #e85a8a; }
     .galeria { max-height: 34vh; overflow-y: auto; }
+    .icones { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+    .icones span { text-align: center; }
     .dupla { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
     .formulario label.marcar { flex-direction: row; align-items: center; gap: 8px; }
     #dlg-missao { width: min(680px, 94vw); }
@@ -43,7 +45,9 @@
       rodadas: [['', 'Qualquer elemento'], ['rock', 'ROCK'], ['paper', 'PAPER'], ['scissors', 'SCISSORS']] };
     var evento = new URLSearchParams(location.search).get('evento'); // aberta pela página Events: só as missões daquele evento
     var TIPOS = [['moedas', 'Moedas'], ['item', 'Item do avatar'], ['caixa', 'Caixa surpresa']];
-    var ILUSTRACOES = [['medalha', 'Medalha'], ['trofeu', 'Troféu'], ['insignia', 'Insígnia'], ['megafone', 'Megafone'], ['moedas', 'Moedas']];
+    var ILUSTRACOES = [['medalha', 'Medalha'], ['trofeu', 'Troféu'], ['insignia', 'Insígnia'], ['megafone', 'Megafone'], ['moedas', 'Moedas'],
+      ['globo', 'Globo'], ['estrelas', 'Estrelas'], ['presente', 'Presente'], ['passaporte', 'Passaporte'], ['musica', 'Música'], ['xadrez', 'Xadrez'], ['lapis', 'Lápis'], ['controle', 'Controle'],
+      ['dados', 'Dados'], ['alfinete', 'Alfinete'], ['trofeu_estrela', 'Troféu estrela'], ['lampada', 'Lâmpada']]; // imagens/multiplayer/<id>.webp; a lista também está na regra missoes_ilustracao_check do banco
     var missoes = [], jogos = [], duelos = [], itens = [], feitas = {};
     var dlg = document.getElementById('dlg-missao'), dlgAlunos = document.getElementById('dlg-alunos'), lista = document.getElementById('lista');
 
@@ -130,8 +134,10 @@
       dlg.innerHTML = '<form class="formulario"><h2>' + (nova ? 'Nova missão' : 'Editar missão') + '</h2>' +
         '<label>Nome (em inglês)<input name="nome" required maxlength="40" value="' + esc(m.nome) + '"></label>' +
         '<label>Descrição para o aluno (em inglês)<input name="descricao" required maxlength="120" value="' + esc(m.descricao) + '"></label>' +
-        '<div class="dupla"><label>Ilustração<select name="ilustracao">' + opcoes(ILUSTRACOES, m.ilustracao) + '</select></label>' +
-        '<label>Ordem na lista<input name="ordem" type="number" min="0" max="999" required value="' + m.ordem + '"></label></div>' +
+        '<div><b>Ícone</b><div class="galeria icones">' + ILUSTRACOES.map(function (i) {
+          return '<label class="miniatura-escolha"><input type="radio" name="ilustracao" value="' + i[0] + '"' + (i[0] === m.ilustracao ? ' checked' : '') + '><img src="../imagens/multiplayer/' + i[0] + '.webp" alt=""><span>' + i[1] + '</span></label>';
+        }).join('') + '</div></div>' +
+        '<label>Ordem na lista<input name="ordem" type="number" min="0" max="999" required value="' + m.ordem + '"></label>' +
         '<div class="dupla"><label>Objetivo<select name="objetivo">' + opcoes(OBJETIVOS, m.objetivo) + '</select></label>' +
         '<label>Quantidade necessária<input name="quantidade" type="number" min="1" max="1000" required value="' + m.quantidade + '"></label></div>' +
         '<div class="dupla" data-niveis><label>Nível<input name="nivel" type="number" min="1" max="99" placeholder="qualquer nível" value="' + (m.nivel_numero || '') + '"></label>' +

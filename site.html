@@ -4,9 +4,35 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SPEAK-A-BEL!</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand+SC&display=swap" rel="stylesheet">
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #3a4a5c; }
     iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+    /* Abertura (vídeo do livro sendo aberto), por cima da página; ao fim, some num esmaecer suave. */
+    #abertura {
+      position: fixed; inset: 0; z-index: 10; overflow: hidden;
+      background: #3a4a5c url("imagens/fundos/tampo_de_madeira_com_bordas.webp") center / 100% 100% no-repeat;
+      transition: opacity .6s ease;
+    }
+    #abertura.saindo { opacity: 0; }
+    /* .filme = quadro do vídeo (1280 x 720) com a etiqueta por cima; é ele que é ampliado e posicionado. */
+    #abertura .filme { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; transform-origin: 0 0; }
+    #abertura .filme.ajustando { transition: transform .8s ease-in-out; }
+    #abertura video { display: block; width: 100%; height: 100%; }
+    /* Celular ou tablet em pé: a abertura espera o aparelho ficar deitado. */
+    #abertura .girar { display: none; position: absolute; inset: 0; place-items: center; text-align: center; white-space: pre-line;
+      font: 800 1.6rem/1.4 "Baloo 2", "Trebuchet MS", Arial, sans-serif; color: #fff; }
+    #abertura.esperando .girar { display: grid; }
+    #abertura.esperando .filme { visibility: hidden; }
+    /* Etiqueta do site sobre a marca d'água do vídeo (canto inferior direito: x 949-1260, y 650-701);
+       o crédito da ferramenta está na página de informações (decisão de Bel, 2026-12-31). */
+    #abertura .etiqueta {
+      position: absolute; left: 932px; top: 638px; width: 344px; height: 74px;
+      display: grid; place-items: center; transform: rotate(-2deg);
+      font: 46px "Patrick Hand SC", "Trebuchet MS", cursive; color: #3b2416; letter-spacing: .04em;
+      background: #fbf1dc; border: 4px solid #7a5534; border-radius: 12px; box-shadow: 0 5px 0 rgba(59, 36, 22, .25);
+    }
   </style>
 </head>
 <body>
@@ -14,6 +40,9 @@
        Assim a tela cheia, pedida pelo marcador rosa do livro (tela-cheia.js), continua nas trocas de página e só termina
        quando a criança aperta o marcador de novo ou a tecla Esc. -->
   <iframe id="pagina" title="SPEAK-A-BEL!"></iframe>
+  <div id="abertura" hidden><div class="filme"><video muted playsinline preload="auto" poster="videos/introducao-inicio.jpg" src="videos/introducao.mp4"></video><div class="etiqueta" aria-hidden="true">SPEAK-A-BEL!</div></div><div class="girar">&#8635;
+Turn your device sideways
+to play!</div></div>
   <script>
     var quadro = document.getElementById('pagina');
     var CHAVE = 'speakabel-pagina';
@@ -51,6 +80,82 @@
     });
     document.addEventListener('fullscreenchange', enviarEstado);
     document.addEventListener('webkitfullscreenchange', enviarEstado);
+
+    // ---------- Abertura (decisão de Bel, 2026-12-31) ----------
+    // Toca uma vez a cada entrada no site (por aba; recarregar não repete). Enquanto isso, a página de verdade carrega
+    // por baixo: o login ou, para quem marcou REMEMBER ME, o menu. No fim do vídeo, a câmera se aproxima até o papel do
+    // livro do vídeo cair sobre o papel do livro da tela, e a abertura some num esmaecer de 0,6 s.
+    // Sem som (os navegadores só tocam sozinhos vídeos sem som). Com "reduzir movimento", não toca.
+    (function () {
+      var caixa = document.getElementById('abertura');
+      var video = caixa.querySelector('video');
+      var filme = caixa.querySelector('.filme');
+      var vista = false, semMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      try { vista = !!sessionStorage.getItem('abertura-vista'); sessionStorage.setItem('abertura-vista', '1'); } catch (e) {}
+      if (vista || semMovimento) { caixa.remove(); return; }
+      caixa.hidden = false;
+
+      // Papel do livro no último quadro do vídeo (1280 x 720): x 240, y 136, 811 x 471 px (centro 645,5; 371,5).
+      // No livro da tela (livro_semdivisoria): centro do papel em 50,09% da largura e 28,88% da largura (em altura),
+      // e escala que casa os dois papéis = 0,0010275 x largura do livro.
+      function livro() {
+        try {
+          var l = quadro.contentDocument && quadro.contentDocument.querySelector('.livro');
+          if (l) { var r = l.getBoundingClientRect(); if (r.width) return { x: r.left, y: r.top, w: r.width }; }
+        } catch (e) {}
+        var w = Math.min(innerWidth * .97, innerHeight * .97 * 1.6178);
+        return { x: (innerWidth - w) / 2, y: (innerHeight - w / 1.6178) / 2, w: w };
+      }
+      function cobrir() {
+        var s = Math.max(innerWidth / 1280, innerHeight / 720);
+        return [(innerWidth - 1280 * s) / 2, (innerHeight - 720 * s) / 2, s];
+      }
+      function encaixar() {
+        var l = livro(), s = l.w * 0.0010275;
+        return [l.x + 0.50094 * l.w - 645.5 * s, l.y + 0.28875 * l.w - 371.5 * s, s];
+      }
+      function posicionar(t) { filme.style.transform = 'translate(' + t[0] + 'px,' + t[1] + 'px) scale(' + t[2] + ')'; }
+      posicionar(cobrir());
+      window.addEventListener('resize', function () { posicionar(filme.classList.contains('ajustando') ? encaixar() : cobrir()); });
+
+      var terminou = false;
+      function terminar() {
+        if (terminou) return;
+        terminou = true;
+        caixa.classList.add('saindo');
+        setTimeout(function () { caixa.remove(); }, 700);
+      }
+      video.addEventListener('timeupdate', function () {
+        if (!filme.classList.contains('ajustando') && video.duration && video.currentTime >= video.duration - 0.9) {
+          filme.classList.add('ajustando');
+          posicionar(encaixar());
+        }
+      });
+      video.addEventListener('ended', function () { posicionar(encaixar()); setTimeout(terminar, 150); });
+      video.addEventListener('error', terminar);
+      function comecar() {
+        // Internet lenta ou reprodução automática bloqueada: não deixa a criança esperando.
+        var espera = setTimeout(terminar, 4000);
+        video.addEventListener('playing', function () { clearTimeout(espera); setTimeout(terminar, 8000); });
+        var tentativa = video.play();
+        if (tentativa && tentativa.catch) tentativa.catch(terminar);
+      }
+      // Celular ou tablet (tela de toque) em pé: o vídeo só começa quando o aparelho é virado para paisagem.
+      var toque = matchMedia('(pointer: coarse)'), emPe = matchMedia('(orientation: portrait)');
+      if (toque.matches && emPe.matches) {
+        caixa.classList.add('esperando');
+        var aoGirar = function () {
+          if (emPe.matches) return;
+          if (emPe.removeEventListener) emPe.removeEventListener('change', aoGirar); else emPe.removeListener(aoGirar);
+          caixa.classList.remove('esperando');
+          posicionar(cobrir());
+          comecar();
+        };
+        if (emPe.addEventListener) emPe.addEventListener('change', aoGirar); else emPe.addListener(aoGirar);
+      } else {
+        comecar();
+      }
+    })();
   </script>
 </body>
 </html>

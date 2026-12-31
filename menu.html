@@ -78,6 +78,7 @@
     // Saudação "Hello, <login>!" e botão "Sair" retirados do topo (regra: tudo no livro); a saudação será configurada depois.
     function sair() {
       sessionStorage.removeItem('login');
+      try { localStorage.removeItem('lembrar_sessao'); } catch (e) {}   // sair apaga o REMEMBER ME
       window.location.href = 'index.html';
     }
 

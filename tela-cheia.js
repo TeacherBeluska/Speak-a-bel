@@ -3,6 +3,13 @@
 // como a moldura nunca é trocada, a tela cheia continua nas trocas de página e só termina quando a criança
 // aperta o marcador de novo (ou a tecla Esc). Página aberta fora da moldura é levada para dentro dela.
 // Carregado no <head> de cada página. Aparelhos sem o recurso (iPhone) não mostram o botão.
+// REMEMBER ME (2026-12-31): numa aba nova, recupera o login guardado no aparelho antes da checagem de login
+// de cada página (este arquivo é o primeiro script do <head> de todas as páginas dos alunos).
+try {
+  var loginGuardado = localStorage.getItem('lembrar_sessao');
+  if (loginGuardado && loginGuardado !== '1' && !sessionStorage.getItem('login')) sessionStorage.setItem('login', loginGuardado);
+} catch (e) {}
+
 (function () {
   var pagina = location.pathname.split('/').pop() + location.search;
   if (window.top === window.self) {

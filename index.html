@@ -3,25 +3,30 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SPEAK-A-BEL! - Entrar</title>
+  <title>SPEAK-A-BEL! - Log in</title>
   <script src="tela-cheia.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Patrick+Hand+SC&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="estilo.css">
 </head>
 <body class="tela-login">
   <div class="mesa">
   <!-- Login no centro do livro sem divisória (livro_semdivisoria), em cima da mesa. -->
   <div class="livro livro-login">
-  <main class="cartao-login">
-    <h1>SPEAK-A-BEL!</h1>
+  <!-- Tela de login no papel do livro (modelo de Bel, 2026-12-31): título, campos, REMEMBER ME e botão LOG IN. -->
+  <main class="login-livro">
+    <h1>LOGIN</h1>
     <form id="form-login" novalidate>
-      <label for="login">Login</label>
-      <input id="login" name="login" type="text" autocomplete="username" autocapitalize="none" spellcheck="false">
+      <label class="so-leitor" for="login">Username</label>
+      <input id="login" name="login" type="text" placeholder="Username" autocomplete="username" autocapitalize="none" spellcheck="false">
 
-      <label for="pin">Senha</label>
-      <input id="pin" name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password">
+      <label class="so-leitor" for="pin">Password</label>
+      <input id="pin" name="pin" type="password" placeholder="PASSWORD" inputmode="numeric" maxlength="6" autocomplete="current-password">
+
+      <label class="lembrar"><input id="lembrar" type="checkbox"> <span>REMEMBER ME</span></label>
 
       <p id="erro" class="erro" role="alert"></p>
-      <button type="submit">Entrar</button>
+      <button type="submit">LOG IN</button>
     </form>
   </main>
   </div>
@@ -34,9 +39,31 @@
     // Login real: conta criada pela professora no painel (login + PIN de 6 dígitos).
     // Ao abrir esta tela, encerra qualquer sessão anterior (outro aluno no mesmo computador).
     var botao = document.querySelector('#form-login button');
-    sessionStorage.removeItem('login');
+    // REMEMBER ME (decisão de Bel, 2026-12-31: cada criança usa o próprio aparelho): com a sessão guardada e a conta
+    // ativa, vai direto ao menu. Sem ela, encerra qualquer sessão anterior, como antes.
+    var guardado = null;
+    try { guardado = localStorage.getItem('lembrar_sessao'); } catch (e) {}
     botao.disabled = true;
-    sbAluno.auth.signOut().finally(function () { botao.disabled = false; });
+    if (guardado) {
+      sbAluno.auth.getSession().then(async function (r) {
+        var s = r.data && r.data.session;
+        var p = s && await sbAluno.from('perfis').select('username, papel, ativo').eq('id', s.user.id).maybeSingle();
+        if (p && p.data && p.data.papel === 'aluno' && p.data.ativo) {
+          localStorage.setItem('lembrar_sessao', p.data.username);
+          sessionStorage.setItem('login', p.data.username);
+          window.location.href = 'menu.html';
+          return;
+        }
+        esquecer();
+      }, esquecer);
+    } else {
+      esquecer();
+    }
+    function esquecer() {
+      try { localStorage.removeItem('lembrar_sessao'); } catch (e) {}
+      sessionStorage.removeItem('login');
+      sbAluno.auth.signOut().finally(function () { botao.disabled = false; });
+    }
 
     document.getElementById('form-login').addEventListener('submit', async function (evento) {
       evento.preventDefault();
@@ -46,31 +73,37 @@
       erro.textContent = '';
 
       if (login === '') {
-        erro.textContent = 'Digite o seu login.';
+        erro.textContent = 'Type your username.';
         return;
       }
       if (!/^[0-9]{6}$/.test(pin)) {
-        erro.textContent = 'A senha tem 6 números.';
+        erro.textContent = 'Your password has 6 numbers.';
         return;
       }
 
       botao.disabled = true;
+      // Marca antes de entrar, para a sessão já ser gravada no lugar certo (aparelho ou só esta aba).
+      try {
+        if (document.getElementById('lembrar').checked) localStorage.setItem('lembrar_sessao', '1');
+        else localStorage.removeItem('lembrar_sessao');
+      } catch (e) {}
       var r = await sbAluno.auth.signInWithPassword({ email: emailDoLogin(login), password: pin });
       if (r.error) {
         erro.textContent = /banned/i.test(r.error.message)
-          ? 'Esta conta está desativada. Fale com a professora.'
-          : 'Login ou senha incorretos.';
+          ? 'This account is turned off. Talk to your teacher.'
+          : 'Wrong username or password.';
         botao.disabled = false;
         return;
       }
       var p = await sbAluno.from('perfis').select('username, papel, ativo').eq('id', r.data.user.id).maybeSingle();
       if (!p.data || p.data.papel !== 'aluno' || !p.data.ativo) {
         await sbAluno.auth.signOut();
-        erro.textContent = 'Esta conta não pode entrar aqui.';
+        erro.textContent = 'This account can\'t log in here.';
         botao.disabled = false;
         return;
       }
       await sbAluno.rpc('registrar_acesso');
+      try { if (localStorage.getItem('lembrar_sessao')) localStorage.setItem('lembrar_sessao', p.data.username); } catch (e) {}
       sessionStorage.setItem('login', p.data.username);
       window.location.href = 'menu.html';
     });

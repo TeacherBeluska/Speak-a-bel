@@ -39,7 +39,8 @@
   <script src="presentes.js"></script>
   <script>
     var POR_PAGINA = 6, pagina = 0, missoes = [];
-    var UNIDADE = { partidas: ['game', 'games'], acertos: ['correct answer', 'correct answers'], duelos: ['match', 'matches'], colegas: ['classmate', 'classmates'] };
+    var UNIDADE = { partidas: ['game', 'games'], acertos: ['correct answer', 'correct answers'], duelos: ['match', 'matches'], colegas: ['classmate', 'classmates'],
+      vitorias: ['win', 'wins'], perguntas: ['correct answer', 'correct answers'], rodadas: ['round', 'rounds'] };
     var ESTADO = { andamento: 'IN PROGRESS', breve: 'COMING SOON!', resgatada: 'REWARD COLLECTED' };
     var MOEDA = '<img src="imagens/elementos/moeda.webp" alt="">';
     var area = document.getElementById('missoes');
@@ -54,7 +55,7 @@
       var d = document.createElement('article');
       d.className = 'missao ' + m.status;
       d.innerHTML = '<img src="imagens/multiplayer/' + m.ilustracao + '.webp" alt=""><div>' +
-        '<h2 class="mao">' + escapar(m.nome) + '</h2><p>' + escapar(m.descricao) + '</p>' +
+        '<h2 class="mao">' + (m.evento ? '<small class="etiqueta-evento">EVENT</small> ' : '') + escapar(m.nome) + '</h2><p>' + escapar(m.descricao) + '</p>' +
         '<div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="' + m.quantidade + '" aria-valuenow="' + m.progresso + '">' +
         '<i style="width:' + m.progresso / m.quantidade * 100 + '%"></i><b>' + (m.status === 'concluida' ? 'MISSION COMPLETED!' : 'Progress: ' + m.progresso + '/' + m.quantidade + ' ' + UNIDADE[m.objetivo][m.quantidade === 1 ? 0 : 1]) + '</b></div>' +
         '<div class="pe-missao"><span class="premio">' + premio(m.recompensa) + '</span>' +

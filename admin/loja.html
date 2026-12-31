@@ -319,6 +319,7 @@
           return '<option' + (c.id === i.categoria ? ' selected' : '') + '>' + esc(c.id) + '</option>'; }).join('') + '</select></label>' +
         '<label>PRICE (coins)<input name="preco" type="number" min="1" max="100000" step="1" value="' + (i.preco || '') + '"' + (i.exclusivo ? ' disabled' : '') + '>' +
         '<small>' + (i.exclusivo ? 'Item de recompensa: não é vendido.' : 'Um jogo rende, em média, cerca de 5 moedas.') + '</small></label></div>' +
+        (novo ? '<label class="marcar"><input type="checkbox" name="exclusivo"> REWARD ITEM (recompensa exclusiva: sem preço, nunca vai para a loja)</label>' : '') +
         '<div class="par"><label class="marcar"><input type="checkbox" name="premium"' + (i.premium ? ' checked' : '') + '> PREMIUM</label>' +
         '<label class="marcar"><input type="checkbox" name="a_venda"' + (i.a_venda ? ' checked' : '') + (i.exclusivo ? ' disabled' : '') + '> À venda na loja</label></div>' +
         '<div class="par"><label>TAG<select name="etiqueta_lista"><option value="">Sem etiqueta</option>' +
@@ -348,6 +349,13 @@
       form.categoria.onchange = function () {
         ajustarFranja();
         if (!i.exclusivo && novo && !form.preco.dataset.mexido) form.preco.value = PRECO_BASE[form.categoria.value] * (form.premium.checked ? 2 : 1);
+      };
+      // Recompensa exclusiva: definida só no cadastro. Depois, o item é escolhido em Missions, Events ou Rewards and Scoring.
+      if (novo) form.exclusivo.onchange = function () {
+        i.exclusivo = form.exclusivo.checked;
+        form.preco.disabled = form.a_venda.disabled = i.exclusivo;
+        form.preco.value = i.exclusivo ? '' : PRECO_BASE[form.categoria.value] * (form.premium.checked ? 2 : 1);
+        form.a_venda.checked = !i.exclusivo;
       };
       form.preco.oninput = function () { form.preco.dataset.mexido = '1'; };
       // PREMIUM sugere o dobro do preço da categoria (e volta ao comum ao desmarcar), sempre editável.
@@ -383,7 +391,7 @@
         botao.disabled = true; botao.textContent = 'Salvando...';
         try {
           var dados = { id: novo ? null : i.id, nome: form.nome.value.trim(), categoria: categoria, preco: i.exclusivo ? null : preco,
-            premium: form.premium.checked, a_venda: i.exclusivo ? false : form.a_venda.checked, etiqueta: etiqueta || null,
+            premium: form.premium.checked, a_venda: i.exclusivo ? false : form.a_venda.checked, exclusivo: !!i.exclusivo, etiqueta: etiqueta || null,
             cor: cor, topo: form.topo.checked, franja: franja,
             imagem: i.imagem, imagem_fixa: i.imagem_fixa, imagem_frente: franja ? i.imagem_frente : null,
             recorte: i.recorte, clarear: i.clarear };

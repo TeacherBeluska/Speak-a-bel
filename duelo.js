@@ -28,6 +28,7 @@ function avatares(d) {
 }
 function ligar(seletor, acao) { var b = quadro.querySelector(seletor); if (b) b.onclick = function () { b.disabled = true; acao(); }; }
 function falar(t) {
+  if (Som.mudo) return;
   try { var u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = .85; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
 }
 
@@ -48,12 +49,13 @@ function avisarColega() { try { if (canal) canal.send({ type: 'broadcast', event
 function telaJogos(e) {
   mostrar('jogos' + aviso + JSON.stringify(e.jogos), 'no-topo', '<h1 class="mao"><img src="imagens/multiplayer/megafone.webp" alt="">1 VS 1</h1><p>' + escapar(aviso || 'Choose a game!') + '</p><div class="capas">' +
     e.jogos.filter(function (j) { return JOGOS_DUELO[j.id]; }).map(function (j) {
-      return '<button class="capa" type="button" data-jogo="' + j.id + '"' + (j.tem_perguntas ? '' : ' disabled') + '>' + JOGOS_DUELO[j.id].capa() + '<span class="mao">' + escapar(j.tem_perguntas ? j.nome : 'Coming soon!') + '</span></button>';
+      return '<button class="capa" type="button" data-jogo="' + j.id + '"' + (j.tem_perguntas ? '' : ' disabled') + '>' + JOGOS_DUELO[j.id].capa() + '<span class="mao">' + escapar(j.tem_perguntas ? j.nome : 'Coming soon!') + '</span>' + (j.evento ? '<b class="selo-evento">EVENT!</b>' : '') + '</button>';
     }).join('') + '</div>',
     function () { quadro.querySelectorAll('.capa').forEach(function (b) { b.onclick = function () { Som.papel(); escolhido = b.dataset.jogo; primeiro = 0; aviso = ''; desenhar(); }; }); });
 }
 function telaColegas(e) {
   var lista = e.colegas, jogo = e.jogos.filter(function (j) { return j.id === escolhido; })[0];
+  if (!jogo) { escolhido = null; telaJogos(e); return; } // evento encerrado enquanto o aluno escolhia o colega
   if (primeiro >= lista.length) primeiro = 0;
   mostrar('colegas' + escolhido + primeiro + aviso + JSON.stringify(lista), 'no-topo', '<h1 class="mao">' + escapar(jogo.nome) + '</h1>' +
     '<p>' + escapar(aviso || (lista.length ? 'Choose a classmate to play with!' : 'Waiting for classmates... Ask a friend to open 1VS1!')) + '</p>' +
@@ -239,7 +241,7 @@ function abrirPergunta(d) {
     if (mesa.enviada != null) return;
     mesa.enviada = resposta;
     f.querySelectorAll('.opcoes button, .montar button').forEach(function (b) { b.disabled = true; });
-    responderBanco('duelo_responder_pergunta', { p_duelo: d.id, p_ordem: p.ordem, p_resposta: resposta }).then(function (r) {
+    responderBanco(JOGOS_DUELO[d.jogo].responder || 'duelo_responder_pergunta', { p_duelo: d.id, p_ordem: p.ordem, p_resposta: resposta }).then(function (r) {
       // Falha de rede: libera para tentar de novo.
       if (!r && mesa && mesa.folha === f) { mesa.enviada = null; f.querySelectorAll('button').forEach(function (b) { b.disabled = false; b.classList.remove('escolhida'); }); }
     });
@@ -322,16 +324,19 @@ function desenhar() {
   if (!estado) return;
   var d = estado.duelo;
   ligarCanal(d ? d.id : null);
+  Som.mudo = false;
   if (!d) { mesa = null; janela.hidden = true; if (escolhido) telaColegas(estado); else telaJogos(estado); }
   else if (d.status === 'convite') telaConvite(d);
   else if (d.status === 'sala') telaSala(d);
+  else if (JOGOS_DUELO[d.jogo].partida) JOGOS_DUELO[d.jogo].partida(d); // jogo com tela própria (CARD CLASH)
   else telaPartida(d);
 }
 function receber(r) {
   if (saindo) return;
   var antes = estado && estado.duelo, d = r.duelo;
   // Resposta atrasada de uma consulta antiga não faz a partida voltar.
-  if (antes && d && antes.id === d.id && antes.partida && (!d.partida || d.partida.versao < antes.partida.versao)) return;
+  if (antes && d && antes.id === d.id && antes.partida && (!d.partida || d.partida.versao < antes.partida.versao ||
+      (d.partida.cartas && d.partida.cartas.passo < antes.partida.cartas.passo))) return;
   estado = r;
   // Convite ou sala que terminou sem partida: o colega saiu ou não respondeu.
   if (antes && !d && (antes.status === 'sala' || (antes.status === 'convite' && antes.convidei))) avisar(antes.colega.nome + ' is not in the room anymore.');

@@ -36,10 +36,15 @@
   <script src="admin-comum.js"></script>
   <script src="../avatar-itens.js"></script>
   <script>
-    var OBJETIVOS = [['partidas', 'Concluir partidas'], ['acertos', 'Acertar perguntas'], ['duelos', 'Jogar partidas 1VS1'], ['colegas', '1VS1 com colegas diferentes']];
+    var OBJETIVOS = [['partidas', 'Concluir partidas'], ['acertos', 'Acertar perguntas'], ['duelos', 'Jogar partidas 1VS1'], ['colegas', '1VS1 com colegas diferentes'],
+      ['vitorias', 'Vencer partidas 1VS1'], ['perguntas', 'Acertar perguntas no 1VS1'], ['rodadas', 'Vencer rodadas (CARD CLASH)']];
+    // Detalhe das missões do CARD CLASH: com que combinação vencer a partida ou com que elemento vencer a rodada.
+    var FILTROS = { vitorias: [['', 'Qualquer vitória'], ['elements', 'Três elementos diferentes'], ['colors', 'Mesmo elemento, três cores']],
+      rodadas: [['', 'Qualquer elemento'], ['rock', 'ROCK'], ['paper', 'PAPER'], ['scissors', 'SCISSORS']] };
+    var evento = new URLSearchParams(location.search).get('evento'); // aberta pela página Events: só as missões daquele evento
     var TIPOS = [['moedas', 'Moedas'], ['item', 'Item do avatar'], ['caixa', 'Caixa surpresa']];
     var ILUSTRACOES = [['medalha', 'Medalha'], ['trofeu', 'Troféu'], ['insignia', 'Insígnia'], ['megafone', 'Megafone'], ['moedas', 'Moedas']];
-    var missoes = [], jogos = [], itens = [], feitas = {};
+    var missoes = [], jogos = [], duelos = [], itens = [], feitas = {};
     var dlg = document.getElementById('dlg-missao'), dlgAlunos = document.getElementById('dlg-alunos'), lista = document.getElementById('lista');
 
     // Endereço da imagem cadastrada no painel (Shop), arquivo do site ou do Storage.
@@ -50,7 +55,8 @@
     }
     function regra(m) {
       return rotulo(OBJETIVOS, m.objetivo) + ': ' + m.quantidade + (m.nivel_numero ? ' · nível ' + m.nivel_numero : '') +
-        (m.jogo_id ? ' · ' + rotulo(jogos, m.jogo_id) : '') + (m.pontuacao_minima ? ' · ' + m.pontuacao_minima + '+ pontos' : '') + (m.sem_erros ? ' · sem erros' : '');
+        (m.jogo_id ? ' · ' + rotulo(jogos, m.jogo_id) : '') + (m.pontuacao_minima ? ' · ' + m.pontuacao_minima + '+ pontos' : '') + (m.sem_erros ? ' · sem erros' : '') +
+        (m.duelo_jogo_id ? ' · ' + rotulo(duelos, m.duelo_jogo_id) : '') + (m.carta_filtro ? ' · ' + rotulo(FILTROS[m.objetivo], m.carta_filtro) : '');
     }
     function recompensa(m) {
       return m.recompensa_tipo === 'moedas' ? m.moedas + ' moedas' : m.recompensa_tipo === 'item' ? 'Item: ' + m.item_id : 'Caixa surpresa (' + m.caixa_itens.length + (m.caixa_itens.length === 1 ? ' item)' : ' itens)');
@@ -60,22 +66,24 @@
       var rs = await Promise.all([
         sb.from('missoes').select('*').eq('arquivada', false).order('ordem').order('id'),
         sb.from('missoes_aluno').select('missao_id, resgatada_em'),
-        sb.from('duelo_jogos').select('id').eq('ativo', true)
+        sb.from('duelo_jogos').select('id, nome, evento, ativo').order('ordem')
       ]);
       if (rs.some(function (r) { return r.error; })) { lista.innerHTML = '<p class="erro">Não foi possível carregar as missões.</p>'; return; }
-      missoes = rs[0].data; feitas = {};
+      missoes = rs[0].data.filter(function (m) { return !evento || m.duelo_jogo_id === evento; }); feitas = {};
+      duelos = rs[2].data.map(function (j) { return [j.id, j.nome + (j.evento ? ' (evento)' : '')]; });
+      var parados = rs[2].data.filter(function (j) { return j.evento && !j.ativo; }).map(function (j) { return j.id; });
       rs[1].data.forEach(function (f) {
         var x = feitas[f.missao_id] = feitas[f.missao_id] || { concluidas: 0, resgatadas: 0 };
         x.concluidas++; if (f.resgatada_em) x.resgatadas++;
       });
-      document.getElementById('sem-jogo').hidden = !!rs[2].data.length;
+      document.getElementById('sem-jogo').hidden = rs[2].data.some(function (j) { return j.ativo; });
       if (!missoes.length) { lista.innerHTML = '<p class="vazio">Nenhuma missão.</p>'; return; }
       lista.innerHTML = '<div class="tabela-rolagem"><table class="tabela"><thead><tr><th></th><th>Ordem</th><th>Missão</th><th>Objetivo</th><th>Recompensa</th><th>Situação</th><th>Concluídas / resgatadas</th><th></th></tr></thead><tbody>' +
         missoes.map(function (m) {
           var f = feitas[m.id] || { concluidas: 0, resgatadas: 0 };
           return '<tr' + (m.ativa ? '' : ' class="inativo"') + '><td><img class="miniatura" src="../imagens/multiplayer/' + m.ilustracao + '.webp" alt=""></td><td>' + m.ordem + '</td>' +
             '<td class="livre"><b>' + esc(m.nome) + '</b><br>' + esc(m.descricao) + '</td><td class="livre">' + esc(regra(m)) + '</td><td class="livre">' + esc(recompensa(m)) + '</td>' +
-            '<td><span class="etiqueta ' + (m.ativa ? 'ok' : 'desligado') + '">' + (m.ativa ? 'Ativa' : 'Inativa') + '</span>' + (m.repetivel ? '<br>Repetível' : '') + '</td><td>' + f.concluidas + ' / ' + f.resgatadas + '</td>' +
+            '<td><span class="etiqueta ' + (m.ativa ? 'ok' : 'desligado') + '">' + (m.ativa ? 'Ativa' : 'Inativa') + '</span>' + (m.ativa && parados.indexOf(m.duelo_jogo_id) >= 0 ? '<br>Aparece com o evento ligado' : '') + (m.repetivel ? '<br>Repetível' : '') + '</td><td>' + f.concluidas + ' / ' + f.resgatadas + '</td>' +
             '<td><div class="acoes"><button type="button" data-acao="editar" data-id="' + m.id + '">Editar</button><button type="button" data-acao="ativar" data-id="' + m.id + '">' + (m.ativa ? 'Desativar' : 'Ativar') + '</button>' +
             '<button type="button" data-acao="alunos" data-id="' + m.id + '">Alunos</button><button type="button" data-acao="excluir" data-id="' + m.id + '">Excluir</button></div></td></tr>';
         }).join('') + '</tbody></table></div>';
@@ -118,7 +126,7 @@
     }
     function abrir(m) {
       var nova = !m;
-      m = m || { ordem: missoes.reduce(function (n, x) { return Math.max(n, x.ordem); }, 0) + 1, nome: '', descricao: '', ilustracao: 'medalha', objetivo: 'partidas', quantidade: 1, recompensa_tipo: 'moedas', moedas: 10, caixa_itens: [], ativa: true };
+      m = m || { duelo_jogo_id: evento, objetivo: evento ? 'duelos' : 'partidas', ordem: missoes.reduce(function (n, x) { return Math.max(n, x.ordem); }, 0) + 1, nome: '', descricao: '', ilustracao: 'medalha', quantidade: 1, recompensa_tipo: 'moedas', moedas: 10, caixa_itens: [], ativa: true };
       dlg.innerHTML = '<form class="formulario"><h2>' + (nova ? 'Nova missão' : 'Editar missão') + '</h2>' +
         '<label>Nome (em inglês)<input name="nome" required maxlength="40" value="' + esc(m.nome) + '"></label>' +
         '<label>Descrição para o aluno (em inglês)<input name="descricao" required maxlength="120" value="' + esc(m.descricao) + '"></label>' +
@@ -130,6 +138,8 @@
         '<label>Jogo<select name="jogo">' + opcoes([['', 'Qualquer jogo']].concat(jogos), m.jogo_id) + '</select></label></div>' +
         '<div class="dupla" data-partidas><label>Pontuação mínima da partida<input name="minimo" type="number" min="1" max="100" placeholder="sem mínimo" value="' + (m.pontuacao_minima || '') + '"></label>' +
         '<label class="marcar"><input name="sem_erros" type="checkbox"' + (m.sem_erros ? ' checked' : '') + '> Só partidas sem nenhum erro</label></div>' +
+        '<div class="dupla" data-duelo><label>Jogo 1VS1<select name="duelo_jogo">' + opcoes([['', 'Qualquer jogo']].concat(duelos), m.duelo_jogo_id) + '</select></label>' +
+        '<label data-filtro>Detalhe<select name="filtro"></select></label></div>' +
         '<label>Tipo de recompensa<select name="tipo">' + opcoes(TIPOS, m.recompensa_tipo) + '</select></label>' +
         '<label><span data-moedas></span><input name="moedas" type="number" min="1" max="1000" required value="' + m.moedas + '"></label>' +
         '<div data-item><b>Item</b>' + galeria('item', 'radio', [m.item_id]) + '</div>' +
@@ -142,10 +152,15 @@
       function ajustar() {
         var o = f.objetivo.value, t = f.tipo.value;
         ver('[data-niveis]', o === 'partidas' || o === 'acertos'); ver('[data-partidas]', o === 'partidas');
+        ver('[data-duelo]', o !== 'partidas' && o !== 'acertos');
+        if (o === 'rodadas') f.duelo_jogo.value = 'cardclash';
+        var comFiltro = FILTROS[o] && f.duelo_jogo.value === 'cardclash';
+        ver('[data-filtro]', comFiltro);
+        f.filtro.innerHTML = comFiltro ? opcoes(FILTROS[o], f.filtro.value || (o === m.objetivo ? m.carta_filtro : '')) : '';
         ver('[data-item]', t === 'item'); ver('[data-caixa]', t === 'caixa');
         dlg.querySelector('[data-moedas]').textContent = t === 'moedas' ? 'Quantidade de moedas' : t === 'item' ? 'Moedas pagas se o aluno já tiver o item' : 'Moedas pagas se o aluno já tiver todos os itens da caixa';
       }
-      f.objetivo.onchange = f.tipo.onchange = ajustar;
+      f.objetivo.onchange = f.tipo.onchange = f.duelo_jogo.onchange = ajustar;
       ajustar();
       dlg.querySelector('[data-cancelar]').onclick = function () { dlg.close(); };
       f.onsubmit = async function (e) {
@@ -158,6 +173,7 @@
         var dados = { nome: f.nome.value.trim(), descricao: f.descricao.value.trim(), ilustracao: f.ilustracao.value, ordem: Number(f.ordem.value), objetivo: o, quantidade: Number(f.quantidade.value),
           nivel_numero: comNivel ? Number(f.nivel.value) || null : null, jogo_id: comNivel ? f.jogo.value || null : null,
           pontuacao_minima: o === 'partidas' ? Number(f.minimo.value) || null : null, sem_erros: o === 'partidas' && f.sem_erros.checked,
+          duelo_jogo_id: comNivel ? null : f.duelo_jogo.value || null, carta_filtro: comNivel ? null : f.filtro.value || null,
           recompensa_tipo: t, moedas: Number(f.moedas.value), item_id: t === 'item' ? item.value : null, caixa_itens: t === 'caixa' ? caixa : [], repetivel: f.repetivel.checked, ativa: f.ativa.checked };
         var r = nova ? await sb.from('missoes').insert(dados) : await sb.from('missoes').update(dados).eq('id', m.id);
         if (r.error) { erro.textContent = 'Não foi possível salvar a missão.'; return; }
@@ -171,6 +187,7 @@
       var perfil = await exigirAdmin();
       if (!perfil) return;
       montarMenu('content', perfil);
+      if (evento) { var v = document.querySelector('.voltar'); v.href = 'eventos.html'; v.innerHTML = '&larr; Events'; }
       document.body.hidden = false;
       var rs = await Promise.all([sb.from('jogos').select('id, nome').order('ordem'), sb.from('loja_itens').select('id, categoria, exclusivo, nome, imagem').order('categoria').order('id')]);
       jogos = (rs[0].data || []).map(function (j) { return [j.id, j.nome]; });

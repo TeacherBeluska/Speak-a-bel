@@ -13,14 +13,14 @@ var Som = (function () {
   function ctx() { try { c = c || new (window.AudioContext || window.webkitAudioContext)(); if (c.state === 'suspended') c.resume(); } catch (e) {} return c; }
   document.addEventListener('pointerdown', ctx);
   function tom(f, t0, dur, tipo, vol, f2) {
-    if (!ctx() || c.state !== 'running') return;
+    if (Som.mudo || !ctx() || c.state !== 'running') return;
     var t = c.currentTime + t0, o = c.createOscillator(), g = c.createGain();
     o.type = tipo; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
     o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + .05);
   }
   function trompete(notas) {
-    if (!ctx() || c.state !== 'running') return;
+    if (Som.mudo || !ctx() || c.state !== 'running') return;
     notas.forEach(function (n) {
       var t = c.currentTime + n[1], o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
       o.type = 'sawtooth'; o.frequency.value = n[0]; f.type = 'lowpass'; f.frequency.value = 1800; f.Q.value = 2;
@@ -29,12 +29,15 @@ var Som = (function () {
     });
   }
   return {
+    mudo: false, // ligado só durante o CARD CLASH, que tem botão de som
     certo: function () { tom(1318.5, 0, .6, 'sine', .22); tom(1975.5, .1, .7, 'sine', .16); },
     errado: function () { tom(196, 0, .32, 'square', .07, 110); },
     vez: function () { tom(659, 0, .18, 'triangle', .15); tom(880, .14, .3, 'triangle', .15); },
     papel: function () { tom(900, 0, .12, 'triangle', .05, 300); },
     lapis: function () { tom(320, 0, .12, 'sawtooth', .03, 180); tom(300, .2, .14, 'sawtooth', .03, 160); },
     pino: function (i) { tom(700 + i * 45, 0, .09, 'triangle', .12); },
+    virar: function () { tom(500, 0, .16, 'triangle', .1, 900); tom(700, .12, .2, 'triangle', .12, 1200); },
+    empate: function () { tom(440, 0, .2, 'triangle', .14); tom(440, .24, .3, 'triangle', .14); },
     passo: function () { tom(520, 0, .09, 'triangle', .13, 700); },
     dado: function () { [0, .13, .26, .42, .62, .86].forEach(function (t) { tom(260, t, .06, 'square', .05, 160); }); },
     subir: function () { [523, 659, 784, 1046].forEach(function (f, i) { tom(f, i * .16, .22, 'triangle', .15); }); },

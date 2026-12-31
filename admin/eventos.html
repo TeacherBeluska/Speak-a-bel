@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>SPEAK-A-BEL! - Events</title>
+  <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="../cardclash.css">
+  <style>
+    .bloco { margin-bottom: 16px; }
+    .situacao { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .situacao .etiqueta { font-size: 1rem; }
+    button.encerrar { background: #c0392b; }
+    .anos { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+    .anos fieldset { margin: 0; border: 1px solid #dfe7f3; border-radius: 10px; }
+    .anos legend { font-weight: bold; }
+    .anos label { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+    .tabela td.livre { white-space: normal; min-width: 190px; }
+    #partidas td, #partidas th { padding: 10px 8px; white-space: normal; }
+    #dlg-cartas { width: min(900px, 94vw); }
+    #dlg-cartas .rolagem { max-height: 65vh; overflow: auto; }
+    #dlg-cartas .carta { width: 78px; font-family: "Trebuchet MS", Arial, sans-serif; }
+    #dlg-cartas td.ganhou { background: #dff5e8; }
+  </style>
+</head>
+<body class="painel" hidden>
+  <nav id="menu-lateral" class="menu-lateral"></nav>
+  <main class="conteudo">
+    <a class="voltar" href="conteudo.html">&larr; Content Management</a>
+    <div class="cabecalho"><h1>Events</h1></div>
+    <section class="bloco">
+      <h2>CARD CLASH</h2>
+      <p class="nota-topo">Jogo 1VS1 temporário. Com o evento ligado, o jogo aparece para os alunos em MULTIPLAYER &gt; 1VS1 e as missões dele aparecem em MISSIONS.
+        Ao encerrar, os dois somem; os alunos ainda podem resgatar recompensas que já conquistaram.</p>
+      <div class="situacao"><span id="etiqueta" class="etiqueta"></span><span id="desde"></span><button id="ligar" type="button" class="principal"></button></div>
+      <p class="erro" id="erro" role="alert"></p>
+    </section>
+    <section class="bloco">
+      <h2>Conteúdo das perguntas</h2>
+      <p class="nota-topo">Marque os níveis publicados que entram no evento. As perguntas são sempre QUIZ ou COMPLETE THE SENTENCE. Ano sem nenhum nível marcado não joga o CARD CLASH.</p>
+      <form id="form-niveis"><div class="anos" id="anos"></div><p class="erro" data-erro role="status"></p><div class="botoes"><button type="submit">Salvar conteúdo</button></div></form>
+    </section>
+    <section class="bloco">
+      <div class="cabecalho"><h2>Missões do evento</h2><button id="missoes" type="button" class="principal">Editar missões</button></div>
+      <div id="lista-missoes"></div>
+      <p class="nota">Cada vez que o evento é ligado, as missões recomeçam do zero e podem ser conquistadas de novo. Quem já tem o item de uma recompensa recebe as moedas definidas na missão.</p>
+    </section>
+    <section class="bloco">
+      <h2>Partidas registradas</h2>
+      <div id="partidas"></div>
+      <p class="nota">Últimas 50 partidas. O desempenho nas perguntas também entra em Performance.</p>
+    </section>
+  </main>
+  <dialog id="dlg-cartas"></dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="admin-comum.js"></script>
+  <script src="conteudo-comum.js"></script>
+  <script src="../cartas.js"></script>
+  <script>
+    var JOGO = 'cardclash', jogo = null, partidas = [];
+    var COMBINACAO = { elements: 'Três elementos', colors: 'Mesmo elemento, três cores' };
+    function el(id) { return document.getElementById(id); }
+
+    async function carregarJogo() {
+      var r = await sb.from('duelo_jogos').select('ativo, evento_desde, niveis, config').eq('id', JOGO).single();
+      if (r.error) { el('erro').textContent = 'Não foi possível carregar o evento.'; return; }
+      jogo = r.data;
+      el('etiqueta').className = 'etiqueta ' + (jogo.ativo ? 'ok' : 'desligado');
+      el('etiqueta').textContent = jogo.ativo ? 'Evento ligado' : 'Evento desligado';
+      el('desde').textContent = jogo.evento_desde ? (jogo.ativo ? 'Desde ' : 'Última edição iniciada em ') + formatarData(jogo.evento_desde) : 'Nunca foi ligado.';
+      el('ligar').textContent = jogo.ativo ? 'Encerrar evento' : 'Ligar evento';
+      el('ligar').classList.toggle('encerrar', jogo.ativo);
+    }
+    el('ligar').onclick = async function () {
+      if (!confirm(jogo.ativo ? 'Encerrar o evento? O jogo e as missões saem do site dos alunos. Partida em andamento pode terminar, mas não conta mais para as missões.'
+        : 'Ligar o evento? O jogo e as missões aparecem para os alunos, e a contagem das missões recomeça do zero.')) return;
+      el('ligar').disabled = true;
+      var r = await sb.from('duelo_jogos').update({ ativo: !jogo.ativo }).eq('id', JOGO).select('id');
+      el('ligar').disabled = false;
+      el('erro').textContent = r.error || !r.data.length ? 'Não foi possível mudar o evento.' : '';
+      carregarJogo();
+    };
+
+    // Níveis marcados por ano em config.niveis_serie; ano que nunca foi salvo usa a lista geral do jogo (coluna niveis).
+    async function carregarNiveis() {
+      var rs = await Promise.all([sb.from('niveis').select('id, serie, numero, titulo').eq('ativo', true).eq('arquivado', false).order('numero'), sb.from('conteudo_versoes').select('nivel_id')]);
+      if (rs.some(function (r) { return r.error; })) { el('anos').innerHTML = '<p class="erro">Não foi possível carregar os níveis.</p>'; return; }
+      var publicados = {}, salvos = jogo.config.niveis_serie || {};
+      rs[1].data.forEach(function (v) { publicados[v.nivel_id] = true; });
+      el('anos').innerHTML = SERIES_CONTEUDO.map(function (s) {
+        var lista = rs[0].data.filter(function (n) { return n.serie === s && publicados[n.id]; });
+        return '<fieldset><legend>' + s + 'º YEAR</legend>' + (lista.map(function (n) {
+          return '<label><input type="checkbox" data-serie="' + s + '" value="' + n.numero + '"' + ((salvos[s] || jogo.niveis).indexOf(n.numero) >= 0 ? ' checked' : '') + '> ' + esc(numeroNivel(n.numero) + (n.titulo ? ' - ' + n.titulo : '')) + '</label>';
+        }).join('') || '<p class="vazio">Nenhum nível publicado.</p>') + '</fieldset>';
+      }).join('');
+    }
+    el('form-niveis').onsubmit = async function (e) {
+      e.preventDefault();
+      var aviso = this.querySelector('[data-erro]'), porAno = {};
+      // Ano sem nível publicado fica de fora: quando publicar, vale a lista geral até ser salvo aqui.
+      this.querySelectorAll('[data-serie]').forEach(function (c) { var l = porAno[c.dataset.serie] = porAno[c.dataset.serie] || []; if (c.checked) l.push(Number(c.value)); });
+      var r = await sb.from('duelo_jogos').update({ config: Object.assign({}, jogo.config, { niveis_serie: porAno }) }).eq('id', JOGO).select('config').single();
+      if (!r.error) jogo.config = r.data.config;
+      aviso.className = r.error ? 'erro' : 'ok-texto';
+      aviso.textContent = r.error ? 'Não foi possível salvar.' : 'Salvo. Vale para as próximas partidas.';
+    };
+
+    async function carregarMissoes() {
+      var r = await sb.from('missoes').select('nome, descricao, ativa, recompensa_tipo, moedas, item_id, caixa_itens').eq('duelo_jogo_id', JOGO).eq('arquivada', false).order('ordem');
+      el('lista-missoes').innerHTML = r.error ? '<p class="erro">Não foi possível carregar as missões.</p>' : !r.data.length ? '<p class="vazio">Nenhuma missão.</p>' :
+        '<div class="tabela-rolagem"><table class="tabela"><thead><tr><th>Missão</th><th>Recompensa</th><th>Situação</th></tr></thead><tbody>' + r.data.map(function (m) {
+          return '<tr' + (m.ativa ? '' : ' class="inativo"') + '><td class="livre"><b>' + esc(m.nome) + '</b><br>' + esc(m.descricao) + '</td><td>' + esc(m.recompensa_tipo === 'moedas' ? m.moedas + ' moedas' : m.recompensa_tipo === 'item' ? 'Item: ' + m.item_id : 'Caixa surpresa (' + m.caixa_itens.length + ')') + '</td><td>' + (m.ativa ? 'Ativa' : 'Inativa') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    el('missoes').onclick = function () { location.href = 'missoes.html?evento=' + JOGO; };
+
+    function duracao(s) { return Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0') + ' s'; }
+    function final(p) {
+      var v = p.jogadores.filter(function (j) { return j.venceu; })[0], saiu = p.jogadores.filter(function (j) { return j.abandonou; })[0];
+      return saiu ? esc(saiu.nome) + ' saiu da partida' : !v ? 'Empate' : COMBINACAO[p.combinacao] || 'Baralho no fim: mais cartas';
+    }
+    async function carregarPartidas() {
+      var r = await sb.rpc('admin_cartas_partidas', { p_limite: 50 });
+      if (r.error) { el('partidas').innerHTML = '<p class="erro">Não foi possível carregar as partidas.</p>'; return; }
+      partidas = r.data;
+      el('partidas').innerHTML = !partidas.length ? '<p class="vazio">Nenhuma partida registrada.</p>' :
+        '<div class="tabela-rolagem"><table class="tabela"><thead><tr><th>Data</th><th>Jogadores</th><th>Vencedor</th><th>Resultado final</th><th>Cartas ganhas</th><th>Rodadas</th><th>Duração</th><th></th></tr></thead><tbody>' + partidas.map(function (p, i) {
+          var v = p.jogadores.filter(function (j) { return j.venceu; })[0];
+          return '<tr><td>' + formatarData(p.data) + '</td><td class="livre">' + p.jogadores.map(function (j) { return esc(j.nome) + ' <small>(' + esc(j.turma || '—') + ')</small>'; }).join('<br>') + '</td><td>' + (v ? esc(v.nome) : '—') + '</td><td class="livre">' + final(p) + '</td><td>' +
+            p.jogadores.map(function (j) { return (j.conquistadas || []).length; }).join(' x ') + '</td><td>' + p.rodadas + '</td><td>' + duracao(p.segundos) + '</td><td><div class="acoes"><button type="button" data-i="' + i + '"' + (p.rodadas ? '' : ' disabled') + '>Cartas</button></div></td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    el('partidas').onclick = function (e) {
+      var b = e.target.closest('[data-i]');
+      if (!b) return;
+      var p = partidas[b.dataset.i], dlg = el('dlg-cartas'), j = p.jogadores;
+      dlg.innerHTML = '<div class="formulario"><h2>Cartas da partida</h2><div class="rolagem"><table class="tabela"><thead><tr><th>Rodada</th>' + j.map(function (x) { return '<th>' + esc(x.nome) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        j[0].cartas.map(function (c, i) {
+          return '<tr><td>' + c.rodada + (c.empate ? '<br>Empate' : '') + '</td>' + j.map(function (x) { var y = x.cartas[i]; return '<td' + (y.venceu ? ' class="ganhou"' : '') + '>' + Cartas.html(y.carta) + (y.sorteada ? '<small>Sorteada (errou ou o tempo acabou)</small>' : '') + '</td>'; }).join('') + '</tr>';
+        }).join('') + '</tbody></table></div><div class="botoes"><button type="button" class="secundario">Fechar</button></div></div>';
+      dlg.querySelector('.secundario').onclick = function () { dlg.close(); };
+      dlg.showModal();
+    };
+
+    (async function () {
+      var perfil = await exigirAdmin();
+      if (!perfil) return;
+      montarMenu('content', perfil);
+      document.body.hidden = false;
+      await carregarJogo();
+      if (jogo) carregarNiveis();
+      carregarMissoes();
+      carregarPartidas();
+    })();
+  </script>
+</body>
+</html>

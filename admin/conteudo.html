@@ -13,6 +13,7 @@
     <div class="cabecalho">
       <h1>Content Management</h1>
       <div class="acoes"><button id="missoes" type="button">Missions</button>
+      <button id="eventos" type="button">Events</button>
       <button id="recompensas" type="button">Rewards and Scoring</button>
       <button id="novo" type="button" class="principal">Add new level</button></div>
     </div>
@@ -81,6 +82,7 @@
       document.body.hidden = false;
       document.getElementById('novo').onclick = novoNivel;
       document.getElementById('missoes').onclick = function () { location.href = 'missoes.html'; };
+      document.getElementById('eventos').onclick = function () { location.href = 'eventos.html'; };
       document.getElementById('recompensas').onclick = function () { location.href = 'recompensas.html?serie=' + serie; };
       verArquivados.onchange = listar;
       montarSeries();

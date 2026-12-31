@@ -191,6 +191,14 @@ body.tela-menu { --prop: 1.6596; }
 @keyframes enfeite-caracol { from { transform: translateX(-4%); } to { transform: translateX(6%); } }
 @media (prefers-reduced-motion: reduce) { .enfeite { animation: none !important; } }
 
+/* Balanço contínuo e lento das estruturas (decisão de Bel, 2026-12-31), cada uma num tempo diferente.
+   Com "reduzir movimento", ficam paradas e invisíveis (o desenho do livro aparece). */
+.estrutura { opacity: 1; animation: balanca-estrutura 2.8s ease-in-out infinite; }
+.estrutura[data-para="avatar"] { animation-delay: -0.7s; }
+.estrutura[data-para="loja"] { animation-delay: -1.5s; }
+.estrutura[data-para="multiplayer"] { animation-delay: -2.2s; }
+@media (prefers-reduced-motion: reduce) { .estrutura { opacity: 0; animation: none; } }
+
 /* Balanço leve ao passar o mouse (decisão de Bel, 2026-12-30). O salto do clique vem depois e tem prioridade. */
 .estrutura.balanca { opacity: 1; animation: balanca-estrutura 1.6s ease-in-out infinite; }
 @keyframes balanca-estrutura {

@@ -110,6 +110,13 @@
 .cartao:hover { transform: translateY(-3px); }
 .cartao canvas { width: 100%; height: 100%; display: block; }
 .cartao.selecionado { border: 5px solid #ff8fb1; box-shadow: 0 0 0 4px #fff, 0 0 0 8px #ff8fb1; }
+/* Quadrado com X: tira a peça experimentada (mesmo desenho de "Meu avatar"). */
+.cartao-retirar {
+  display: flex; align-items: center; justify-content: center;
+  font-family: inherit; font-size: 3rem; font-weight: 800; line-height: 1;
+  color: #f59a86; background: #fff8f3; border-style: dashed;
+}
+.cartao-retirar.selecionado { color: #ff8fb1; border-style: solid; }
 .selo-premium {
   position: absolute; top: -9px; left: 50%; transform: translateX(-50%);
   padding: 0 8px; font-size: .68rem; font-weight: 800; letter-spacing: .05em; line-height: 1.5;

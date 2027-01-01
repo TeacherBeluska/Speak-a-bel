@@ -15,6 +15,7 @@
 
   // prova = avatar no provador (começa igual ao avatar salvo). loja = dados do banco.
   var prova = { selecao: {}, acessorios: [], cores: {} };
+  var salvo = null;            // avatar salvo da criança (o X de SKIN, EYES e MOUTH volta para ele)
   var loja = { saldo: 0, itens: {}, meus: {} };
   var categoriaAtiva = null;
 
@@ -143,9 +144,11 @@
     });
     grade.innerHTML = '';
     produtos = {};
+    cartaoRetirar = null;
     var itens = porId[categoria].itens.filter(naVitrine);
     grade.hidden = itens.length === 0;
     emBreve.hidden = itens.length > 0;
+    if (itens.length) montarRetirar(categoria);
     itens.forEach(function (item) {
       var caixa = document.createElement('div');
       caixa.className = 'produto';
@@ -189,6 +192,38 @@
       produtos[id].cartao.classList.toggle('selecionado', sel);
       produtos[id].cartao.setAttribute('aria-pressed', sel ? 'true' : 'false');
     });
+    if (cartaoRetirar) {
+      var c = porId[categoriaAtiva];
+      var vazio = c.maximo ? prova.acessorios.length === 0
+        : c.obrigatoria ? prova.selecao[categoriaAtiva] === salvo.selecao[categoriaAtiva]
+        : !prova.selecao[categoriaAtiva];
+      cartaoRetirar.classList.toggle('selecionado', vazio);
+      cartaoRetirar.setAttribute('aria-pressed', vazio ? 'true' : 'false');
+    }
+  }
+
+  // Quadrado com X (pedido de Bel): tira do provador a peça experimentada, como em "Meu avatar".
+  // SKIN, EYES e MOUTH não ficam vazias: o X volta para a peça do avatar salvo. Em ACCESSORIES, tira os dois.
+  var cartaoRetirar = null;
+  function montarRetirar(categoria) {
+    var caixa = document.createElement('div');
+    caixa.className = 'produto';
+    cartaoRetirar = document.createElement('button');
+    cartaoRetirar.type = 'button';
+    cartaoRetirar.className = 'cartao cartao-retirar';
+    cartaoRetirar.setAttribute('aria-label', porId[categoria].obrigatoria ? 'Back to my avatar' : 'Remove');
+    cartaoRetirar.innerHTML = '<span aria-hidden="true">&#10005;</span>';
+    cartaoRetirar.addEventListener('click', function () { retirar(categoria); });
+    caixa.appendChild(cartaoRetirar);
+    grade.appendChild(caixa);
+  }
+  function retirar(categoria) {
+    var c = porId[categoria];
+    if (c.maximo) prova.acessorios = [];
+    else prova.selecao[categoria] = c.obrigatoria ? salvo.selecao[categoria] : null;
+    redesenharCategoria(categoria);
+    atualizarIcone(categoria);
+    marcarProva();
   }
 
   // Paleta: muda a cor só no provador (a cor salva do avatar não muda).
@@ -345,6 +380,7 @@
     (dados.meus || []).forEach(function (id) { loja.meus[id] = true; });
     var valida = AvatarDesenho.normalizar(r[1] || AVATAR_PADRAO);
     prova = { selecao: valida.selecao, acessorios: valida.acessorios, cores: valida.cores };
+    salvo = JSON.parse(JSON.stringify(prova));
     mostrarSaldo();
     CATEGORIAS.forEach(function (c) { redesenharCategoria(c.id); atualizarIcone(c.id); });
     // Abre a primeira categoria que tem itens na vitrine.
